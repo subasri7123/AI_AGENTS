@@ -168,6 +168,28 @@ class SettingsUpdate(BaseModel):
     telegram_chat_id: Optional[str] = None
 
 # --- CORE ENDPOINTS ---
+
+# --- DURABLE JOB QUEUE ENDPOINTS ---
+from core.queue import job_queue
+
+@app.get("/api/jobs")
+async def list_jobs(limit: int = 50):
+    return {"jobs": job_queue.list_jobs(limit=limit)}
+
+@app.get("/api/jobs/{job_id}")
+async def get_job_status(job_id: str):
+    job = job_queue.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    return {"job": job.to_dict()}
+
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str):
+    ok = job_queue.cancel_job(job_id)
+    if not ok:
+        raise HTTPException(status_code=400, detail="Cannot cancel job: job not found or not in cancellable state")
+    return {"success": True, "job_id": job_id}
+
 @app.get("/api/health")
 async def health():
     return {
