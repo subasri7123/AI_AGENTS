@@ -126,6 +126,24 @@ class TelegramService:
             return
             
         user_msg = update.message.text
+        chat_id_str = str(update.effective_chat.id)
+        
+        # Security: Telegram User Whitelist Enforcement
+        if settings.TELEGRAM_ALLOWED_CHAT_ID:
+            if chat_id_str != str(settings.TELEGRAM_ALLOWED_CHAT_ID):
+                logger.warning(f"Unauthorized Telegram access from chat_id {chat_id_str}")
+                await update.message.reply_text("⛔ Unauthorized access. This OmniAgent system is restricted to its owner.")
+                return
+        else:
+            # Auto-bind initial chat to owner
+            settings.TELEGRAM_ALLOWED_CHAT_ID = chat_id_str
+            try:
+                from api.main import update_env_file
+                update_env_file("TELEGRAM_ALLOWED_CHAT_ID", chat_id_str)
+                logger.info(f"Auto-bound initial authorized Telegram Chat ID: {chat_id_str}")
+            except Exception as e:
+                logger.warning(f"Failed to auto-bind Telegram Chat ID: {e}")
+
         logger.info(f"Telegram incoming msg: {user_msg}")
         
         try:

@@ -1,3 +1,26 @@
+import ipaddress
+import urllib.parse
+
+def is_safe_external_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            return False
+        host = parsed.hostname
+        if not host:
+            return False
+        if host in ("localhost", "127.0.0.1", "169.254.169.254", "0.0.0.0"):
+            return False
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                return False
+        except ValueError:
+            pass
+        return True
+    except Exception:
+        return False
+
 import re
 import os
 import json
@@ -81,7 +104,7 @@ class WorkAgent(BaseAgent):
         file_size_kb = 0
         success = False
         try:
-            if source_url and source_url.endswith(".pdf"):
+            if source_url and source_url.endswith(".pdf") and is_safe_external_url(source_url):
                 headers = {"User-Agent": "Mozilla/5.0"}
                 async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
                     resp = await client.get(source_url, headers=headers)

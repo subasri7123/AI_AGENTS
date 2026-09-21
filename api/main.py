@@ -272,10 +272,15 @@ async def create_work_log(log: WorkLogCreate):
 
 @app.get("/datasheets/{project_name}/{filename}")
 async def get_datasheet_file(project_name: str, filename: str):
-    file_path = BASE_DIR / "data" / "projects" / project_name / "datasheets" / filename
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail=f"Datasheet '{filename}' not found for project '{project_name}'")
-    return FileResponse(str(file_path), media_type="application/pdf", filename=filename)
+    # Security: Strict Path Traversal Sanitization
+    projects_base = (BASE_DIR / "data" / "projects").resolve()
+    safe_project = Path(project_name).name
+    safe_filename = Path(filename).name
+    target_path = (projects_base / safe_project / "datasheets" / safe_filename).resolve()
+    
+    if not target_path.is_relative_to(projects_base) or not target_path.exists() or not target_path.is_file():
+        raise HTTPException(status_code=404, detail="Datasheet not found or invalid path")
+    return FileResponse(str(target_path), media_type="application/pdf", filename=safe_filename)
 
 # --- FINANCES ---
 @app.get("/api/finances")

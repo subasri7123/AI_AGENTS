@@ -9,9 +9,20 @@ try:
 except ImportError:
     DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agent.db"
 
-def get_db_connection():
-    conn = sqlite3.connect(str(DB_PATH))
+CURRENT_DB_PATH = DB_PATH
+
+def set_db_path(new_path):
+    global CURRENT_DB_PATH
+    CURRENT_DB_PATH = Path(new_path)
+    if not CURRENT_DB_PATH.parent.exists():
+        CURRENT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+def get_db_connection(custom_path=None):
+    path = custom_path or CURRENT_DB_PATH
+    conn = sqlite3.connect(str(path), timeout=30.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
 def init_db():
@@ -180,6 +191,15 @@ def init_db():
     )
     ''')
     
+    
+    # Performance & Concurrency Indexes
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_status_time ON reminders(status, remind_time);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_finances_date_type ON finances(date, type);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_work_datasheets_project ON work_datasheets(project_name);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_work_logs_project ON work_logs(project_name);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_chat_agent_time ON chat_messages(agent_id, timestamp);")
+
     conn.commit()
     conn.close()
 
