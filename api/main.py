@@ -172,6 +172,24 @@ class SettingsUpdate(BaseModel):
 # --- DURABLE JOB QUEUE ENDPOINTS ---
 from core.queue import job_queue
 
+
+# --- APPROVALS ENDPOINTS (HITL) ---
+from core.approvals import approval_manager
+
+@app.get("/api/approvals/pending")
+async def list_pending_approvals():
+    return {"pending": approval_manager.list_pending()}
+
+@app.post("/api/approvals/{req_id}/approve")
+async def approve_request(req_id: str):
+    res = await approval_manager.approve(req_id)
+    return res
+
+@app.post("/api/approvals/{req_id}/reject")
+async def reject_request(req_id: str):
+    res = approval_manager.reject(req_id)
+    return res
+
 @app.get("/api/jobs")
 async def list_jobs(limit: int = 50):
     return {"jobs": job_queue.list_jobs(limit=limit)}

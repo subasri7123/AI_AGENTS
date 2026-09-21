@@ -117,6 +117,31 @@ class TelegramService:
         res = await registry.dispatch("list tasks", agent_id="personal_agent")
         await update.message.reply_text(res.get("response", "No tasks found."), parse_mode="Markdown")
 
+
+    async def approve_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not context.args:
+            await update.message.reply_text("Usage: ", parse_mode="Markdown")
+            return
+        req_id = context.args[0].strip()
+        from core.approvals import approval_manager
+        res = await approval_manager.approve(req_id)
+        if res.get("success"):
+            await update.message.reply_text(f"✅ Request  **APPROVED & EXECUTED**.", parse_mode="Markdown")
+        else:
+            await update.message.reply_text(f"❌ {res.get(message)}")
+
+    async def reject_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not context.args:
+            await update.message.reply_text("Usage: ", parse_mode="Markdown")
+            return
+        req_id = context.args[0].strip()
+        from core.approvals import approval_manager
+        res = approval_manager.reject(req_id)
+        if res.get("success"):
+            await update.message.reply_text(f"⛔ Request  **REJECTED & CANCELLED**.", parse_mode="Markdown")
+        else:
+            await update.message.reply_text(f"❌ {res.get(message)}")
+
     async def work_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         res = await registry.dispatch("show work status", agent_id="work_agent")
         await update.message.reply_text(res.get("response", "No work projects found."), parse_mode="Markdown")
@@ -179,6 +204,8 @@ class TelegramService:
             self.app.add_handler(CommandHandler("briefing", self.briefing_command))
             self.app.add_handler(CommandHandler("tasks", self.tasks_command))
             self.app.add_handler(CommandHandler("work", self.work_command))
+            self.app.add_handler(CommandHandler("approve", self.approve_command))
+            self.app.add_handler(CommandHandler("reject", self.reject_command))
             self.app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
 
             await self.app.initialize()
