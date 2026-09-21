@@ -1,0 +1,659 @@
+import sqlite3
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import List, Dict, Any, Optional
+
+try:
+    from config import DB_PATH
+except ImportError:
+    DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agent.db"
+
+def get_db_connection():
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    # 1. Tasks
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        category TEXT DEFAULT 'Personal',
+        priority TEXT DEFAULT 'medium',
+        status TEXT DEFAULT 'pending',
+        due_date TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    ''')
+    
+    # 2. Reminders
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        remind_time TEXT NOT NULL,
+        repeat TEXT DEFAULT 'none',
+        is_triggered INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'active',
+        created_at TEXT NOT NULL
+    )
+    ''')
+    
+    # 3. Notes
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        category TEXT DEFAULT 'General',
+        tags TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    ''')
+    
+    # 4. Activity Logs
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS activity_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        activity_type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        amount REAL DEFAULT 0.0,
+        notes TEXT DEFAULT '',
+        logged_at TEXT NOT NULL
+    )
+    ''')
+    
+    # 5. Chat History
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agent_id TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        message TEXT NOT NULL,
+        metadata TEXT DEFAULT '{}',
+        timestamp TEXT NOT NULL
+    )
+    ''')
+    
+    # 6. Agent Registry State
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS agent_registry (
+        agent_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        status TEXT DEFAULT 'active',
+        config_json TEXT DEFAULT '{}',
+        updated_at TEXT NOT NULL
+    )
+    ''')
+
+    # 7. Finances
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS finances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT DEFAULT 'General',
+        description TEXT DEFAULT '',
+        date TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )
+    ''')
+
+    # 8. Productivity
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS productivity_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        productive_hours REAL DEFAULT 0.0,
+        screen_time_hours REAL DEFAULT 0.0,
+        category TEXT DEFAULT 'Focus Work',
+        notes TEXT DEFAULT '',
+        created_at TEXT NOT NULL
+    )
+    ''')
+
+    # 9. Health
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS health_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT UNIQUE NOT NULL,
+        water_ml INTEGER DEFAULT 0,
+        sleep_hours REAL DEFAULT 0.0,
+        workout_minutes INTEGER DEFAULT 0,
+        workout_type TEXT DEFAULT 'Workout',
+        steps INTEGER DEFAULT 0,
+        mood TEXT DEFAULT 'good',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    ''')
+
+    # 10. Work Projects (PCB, Firmware, Hardware)
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS work_projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL,
+        description TEXT DEFAULT '',
+        mcu_chip TEXT DEFAULT 'ESP32',
+        pcb_revision TEXT DEFAULT 'v1.0',
+        firmware_version TEXT DEFAULT 'v1.0.0',
+        status TEXT DEFAULT 'in_progress',
+        folder_path TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    ''')
+
+    # 11. Work Datasheets & Assets
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS work_datasheets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_name TEXT NOT NULL,
+        part_number TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        file_name TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        file_size_kb INTEGER DEFAULT 0,
+        source_url TEXT DEFAULT '',
+        downloaded_at TEXT NOT NULL
+    )
+    ''')
+
+    # 12. Work Progress & Monitoring Logs
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS work_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_name TEXT NOT NULL,
+        log_type TEXT NOT NULL, -- 'firmware', 'pcb', 'hardware', 'debug', 'milestone'
+        title TEXT NOT NULL,
+        details TEXT DEFAULT '',
+        logged_at TEXT NOT NULL
+    )
+    ''')
+    
+    conn.commit()
+    conn.close()
+
+# Helper DB operations
+class DB:
+    # --- TASKS ---
+    @staticmethod
+    def add_task(title: str, description: str = '', category: str = 'Personal', priority: str = 'medium', due_date: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO tasks (title, description, category, priority, status, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+            (title, description, category, priority, due_date, now, now)
+        )
+        task_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": task_id, "title": title, "category": category, "priority": priority, "status": "pending", "due_date": due_date}
+
+    @staticmethod
+    def get_tasks(status: Optional[str] = None, category: Optional[str] = None) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM tasks WHERE 1=1"
+        params = []
+        if status:
+            query += " AND status = ?"
+            params.append(status)
+        if category:
+            query += " AND category = ?"
+            params.append(category)
+        query += " ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, id DESC"
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def update_task_status(task_id: int, status: str) -> bool:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?", (status, now, task_id))
+        updated = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return updated
+
+    @staticmethod
+    def delete_task(task_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- REMINDERS ---
+    @staticmethod
+    def add_reminder(title: str, remind_time: str, repeat: str = 'none') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO reminders (title, remind_time, repeat, is_triggered, status, created_at) VALUES (?, ?, ?, 0, 'active', ?)",
+            (title, remind_time, repeat, now)
+        )
+        rem_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": rem_id, "title": title, "remind_time": remind_time, "repeat": repeat, "status": "active"}
+
+    @staticmethod
+    def get_reminders(status: Optional[str] = None) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM reminders"
+        params = []
+        if status:
+            query += " WHERE status = ?"
+            params.append(status)
+        query += " ORDER BY remind_time ASC"
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def mark_reminder_triggered(reminder_id: int):
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("UPDATE reminders SET is_triggered = 1, status = 'completed' WHERE id = ?", (reminder_id,))
+        conn.commit()
+        conn.close()
+
+    @staticmethod
+    def delete_reminder(reminder_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- NOTES ---
+    @staticmethod
+    def add_note(title: str, content: str, category: str = 'General', tags: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO notes (title, content, category, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (title, content, category, tags, now, now)
+        )
+        note_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": note_id, "title": title, "content": content, "category": category, "tags": tags}
+
+    @staticmethod
+    def get_notes(search: Optional[str] = None) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM notes"
+        params = []
+        if search:
+            query += " WHERE title LIKE ? OR content LIKE ? OR tags LIKE ?"
+            s = f"%{search}%"
+            params = [s, s, s]
+        query += " ORDER BY id DESC"
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def delete_note(note_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- FINANCES ---
+    @staticmethod
+    def add_finance(trans_type: str, amount: float, category: str = 'General', description: str = '', trans_date: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        t_date = trans_date or datetime.now().strftime('%Y-%m-%d')
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO finances (type, amount, category, description, date, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (trans_type.lower(), amount, category, description, t_date, now)
+        )
+        trans_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": trans_id, "type": trans_type.lower(), "amount": amount, "category": category, "description": description, "date": t_date}
+
+    @staticmethod
+    def get_finances(trans_type: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM finances"
+        params = []
+        if trans_type:
+            query += " WHERE type = ?"
+            params.append(trans_type.lower())
+        query += " ORDER BY date DESC, id DESC LIMIT ?"
+        params.append(limit)
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def get_finance_summary() -> Dict[str, Any]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT SUM(amount) FROM finances WHERE type = 'income'")
+        total_income = c.fetchone()[0] or 0.0
+        c.execute("SELECT SUM(amount) FROM finances WHERE type = 'expense'")
+        total_expense = c.fetchone()[0] or 0.0
+        net_savings = total_income - total_expense
+        conn.close()
+        return {
+            "total_income": round(total_income, 2),
+            "total_expense": round(total_expense, 2),
+            "net_savings": round(net_savings, 2)
+        }
+
+    @staticmethod
+    def delete_finance(trans_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM finances WHERE id = ?", (trans_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- PRODUCTIVITY ---
+    @staticmethod
+    def log_productivity(productive_hours: float, screen_time_hours: float, category: str = 'Focus Work', notes: str = '', log_date: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        t_date = log_date or datetime.now().strftime('%Y-%m-%d')
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO productivity_logs (date, productive_hours, screen_time_hours, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (t_date, productive_hours, screen_time_hours, category, notes, now)
+        )
+        prod_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": prod_id, "date": t_date, "productive_hours": productive_hours, "screen_time_hours": screen_time_hours, "category": category, "notes": notes}
+
+    @staticmethod
+    def get_productivity_logs(limit: int = 30) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM productivity_logs ORDER BY date DESC, id DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def get_productivity_summary() -> Dict[str, Any]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT SUM(productive_hours), SUM(screen_time_hours) FROM productivity_logs")
+        row = c.fetchone()
+        prod_total = row[0] or 0.0
+        screen_total = row[1] or 0.0
+        total_logged = prod_total + screen_total
+        ratio = round((prod_total / total_logged * 100), 1) if total_logged > 0 else 0.0
+        conn.close()
+        return {
+            "total_productive_hours": round(prod_total, 1),
+            "total_screen_time_hours": round(screen_total, 1),
+            "productivity_ratio_pct": ratio
+        }
+
+    # --- HEALTH ---
+    @staticmethod
+    def get_today_health() -> Dict[str, Any]:
+        today_str = datetime.now().strftime('%Y-%m-%d')
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM health_logs WHERE date = ?", (today_str,))
+        row = c.fetchone()
+        if not row:
+            now = datetime.now().isoformat()
+            c.execute(
+                "INSERT INTO health_logs (date, water_ml, sleep_hours, workout_minutes, workout_type, steps, mood, created_at, updated_at) VALUES (?, 0, 0.0, 0, 'None', 0, 'Good', ?, ?)",
+                (today_str, now, now)
+            )
+            conn.commit()
+            c.execute("SELECT * FROM health_logs WHERE date = ?", (today_str,))
+            row = c.fetchone()
+        data = dict(row)
+        conn.close()
+        return data
+
+    @staticmethod
+    def update_health(water_ml: Optional[int] = None, sleep_hours: Optional[float] = None, workout_minutes: Optional[int] = None, workout_type: Optional[str] = None, steps: Optional[int] = None, mood: Optional[str] = None) -> Dict[str, Any]:
+        today_str = datetime.now().strftime('%Y-%m-%d')
+        health = DB.get_today_health()
+        now = datetime.now().isoformat()
+        
+        new_water = water_ml if water_ml is not None else health["water_ml"]
+        new_sleep = sleep_hours if sleep_hours is not None else health["sleep_hours"]
+        new_workout = workout_minutes if workout_minutes is not None else health["workout_minutes"]
+        new_wtype = workout_type if workout_type is not None else health["workout_type"]
+        new_steps = steps if steps is not None else health["steps"]
+        new_mood = mood if mood is not None else health["mood"]
+
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute('''
+            UPDATE health_logs SET water_ml = ?, sleep_hours = ?, workout_minutes = ?, workout_type = ?, steps = ?, mood = ?, updated_at = ?
+            WHERE date = ?
+        ''', (new_water, new_sleep, new_workout, new_wtype, new_steps, new_mood, now, today_str))
+        conn.commit()
+        conn.close()
+        return DB.get_today_health()
+
+    @staticmethod
+    def add_water(amount_ml: int = 250) -> Dict[str, Any]:
+        health = DB.get_today_health()
+        new_water = health["water_ml"] + amount_ml
+        return DB.update_health(water_ml=new_water)
+
+    @staticmethod
+    def get_health_logs(limit: int = 14) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM health_logs ORDER BY date DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    # --- WORK PROJECTS (PCB, FIRMWARE, HARDWARE) ---
+    @staticmethod
+    def add_work_project(name: str, description: str = '', mcu_chip: str = 'ESP32', pcb_revision: str = 'v1.0', firmware_version: str = 'v1.0.0', status: str = 'in_progress', folder_path: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        clean_name = name.strip().replace(" ", "_")
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO work_projects (name, description, mcu_chip, pcb_revision, firmware_version, status, folder_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (clean_name, description, mcu_chip, pcb_revision, firmware_version, status, folder_path, now, now)
+        )
+        proj_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {
+            "id": proj_id, "name": clean_name, "description": description, 
+            "mcu_chip": mcu_chip, "pcb_revision": pcb_revision, 
+            "firmware_version": firmware_version, "status": status, "folder_path": folder_path
+        }
+
+    @staticmethod
+    def get_work_projects() -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM work_projects ORDER BY id DESC")
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def get_project_by_name(name: str) -> Optional[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM work_projects WHERE name = ? COLLATE NOCASE", (name.strip(),))
+        row = c.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    @staticmethod
+    def delete_work_project(proj_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM work_projects WHERE id = ?", (proj_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- WORK DATASHEETS ---
+    @staticmethod
+    def add_datasheet(project_name: str, part_number: str, description: str, file_name: str, file_path: str, file_size_kb: int = 0, source_url: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO work_datasheets (project_name, part_number, description, file_name, file_path, file_size_kb, source_url, downloaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (project_name, part_number.upper(), description, file_name, file_path, file_size_kb, source_url, now)
+        )
+        ds_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {
+            "id": ds_id, "project_name": project_name, "part_number": part_number.upper(), 
+            "file_name": file_name, "file_path": file_path, "file_size_kb": file_size_kb, "source_url": source_url
+        }
+
+    @staticmethod
+    def get_datasheets(project_name: Optional[str] = None) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM work_datasheets"
+        params = []
+        if project_name:
+            query += " WHERE project_name = ? COLLATE NOCASE"
+            params.append(project_name)
+        query += " ORDER BY id DESC"
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def delete_datasheet(ds_id: int) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM work_datasheets WHERE id = ?", (ds_id,))
+        deleted = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    # --- WORK MONITORING LOGS ---
+    @staticmethod
+    def add_work_log(project_name: str, log_type: str, title: str, details: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO work_logs (project_name, log_type, title, details, logged_at) VALUES (?, ?, ?, ?, ?)",
+            (project_name, log_type.lower(), title, details, now)
+        )
+        log_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": log_id, "project_name": project_name, "log_type": log_type, "title": title, "details": details, "logged_at": now}
+
+    @staticmethod
+    def get_work_logs(project_name: Optional[str] = None, limit: int = 40) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        query = "SELECT * FROM work_logs"
+        params = []
+        if project_name:
+            query += " WHERE project_name = ? COLLATE NOCASE"
+            params.append(project_name)
+        query += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    # --- CHAT & ACTIVITY ---
+    @staticmethod
+    def save_chat(agent_id: str, sender: str, message: str, metadata: dict = None):
+        now = datetime.now().isoformat()
+        meta_str = json.dumps(metadata or {})
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO chat_messages (agent_id, sender, message, metadata, timestamp) VALUES (?, ?, ?, ?, ?)",
+            (agent_id, sender, message, meta_str, now)
+        )
+        conn.commit()
+        conn.close()
+
+    @staticmethod
+    def get_chat_history(agent_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "SELECT * FROM (SELECT * FROM chat_messages WHERE agent_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
+            (agent_id, limit)
+        )
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def add_activity(activity_type: str, title: str, amount: float = 0.0, notes: str = '') -> Dict[str, Any]:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO activity_logs (activity_type, title, amount, notes, logged_at) VALUES (?, ?, ?, ?, ?)",
+            (activity_type, title, amount, notes, now)
+        )
+        act_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return {"id": act_id, "activity_type": activity_type, "title": title, "amount": amount, "logged_at": now}
+
+    @staticmethod
+    def get_recent_activities(limit: int = 20) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows

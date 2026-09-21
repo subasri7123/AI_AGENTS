@@ -1,0 +1,14 @@
+[Unit]
+Description=OmniAgent Hub Public Cloudflare HTTPS Tunnel
+After=network.target nginx.service personal-agent.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/personal-ai-agent
+ExecStart=/home/ubuntu/personal-ai-agent/venv/bin/python3 run_tunnel.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

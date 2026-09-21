@@ -1,0 +1,15 @@
+[Unit]
+Description=OmniAgent Hub - Personal AI Multi-Agent Service
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/personal-ai-agent
+ExecStart=/home/ubuntu/personal-ai-agent/venv/bin/python3 -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+EnvironmentFile=/home/ubuntu/personal-ai-agent/.env
+
+[Install]
+WantedBy=multi-user.target

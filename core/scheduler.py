@@ -1,0 +1,49 @@
+import logging
+from datetime import datetime
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from core.database import DB
+from config import settings
+
+logger = logging.getLogger("OmniAgent.Scheduler")
+
+class AgentScheduler:
+    def __init__(self):
+        self.scheduler = AsyncIOScheduler()
+        self.telegram_notifier = None
+
+    def set_telegram_notifier(self, notifier_func):
+        self.telegram_notifier = notifier_func
+
+    def start(self):
+        # Poll reminders every 30 seconds
+        self.scheduler.add_job(self.check_reminders, "interval", seconds=30, id="check_reminders", replace_existing=True)
+        self.scheduler.start()
+        logger.info("Background AgentScheduler started.")
+
+    def stop(self):
+        self.scheduler.shutdown()
+        logger.info("AgentScheduler stopped.")
+
+    async def check_reminders(self):
+        try:
+            now_iso = datetime.now().isoformat()
+            active_reminders = DB.get_reminders(status="active")
+            for rem in active_reminders:
+                if rem["remind_time"] <= now_iso:
+                    logger.info(f"Triggering reminder #{rem['id']}: {rem['title']}")
+                    DB.mark_reminder_triggered(rem["id"])
+                    
+                    # Log activity
+                    DB.add_activity("reminder_triggered", f"Reminder alert: {rem['title']}", notes=f"Triggered at {now_iso}")
+                    
+                    # Send telegram alert if available
+                    if self.telegram_notifier and settings.TELEGRAM_ALLOWED_CHAT_ID:
+                        msg = f"⏰ *Reminder Alert*\n\n{rem['title']}\n\n_Scheduled for: {rem['remind_time']}_"
+                        try:
+                            await self.telegram_notifier(settings.TELEGRAM_ALLOWED_CHAT_ID, msg)
+                        except Exception as e:
+                            logger.error(f"Failed to send Telegram reminder: {e}")
+        except Exception as e:
+            logger.error(f"Error checking reminders: {e}")
+
+agent_scheduler = AgentScheduler()
