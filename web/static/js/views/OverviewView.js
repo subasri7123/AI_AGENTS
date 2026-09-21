@@ -142,7 +142,7 @@ const OverviewView = {
               ${pendingTasks.slice(0, 4).map(t => `
                 <div class="flex items-center justify-between text-xs pb-2 border-b border-[#1d2630] last:border-0 last:pb-0">
                   <div class="flex items-center space-x-2 min-w-0">
-                    <span class="w-1.5 h-1.5 rounded-full ${t.priority === high ? bg-[#ff334b] : bg-[#00f0ff]}"></span>
+                    <span class="w-1.5 h-1.5 rounded-full ${t.priority === 'high' ? 'bg-[#ff334b]' : 'bg-[#00f0ff]'}"></span>
                     <span class="text-[#f4f7fa] truncate">${t.title}</span>
                   </div>
                   <span class="text-[10px] text-[#506072] uppercase">${t.category}</span>

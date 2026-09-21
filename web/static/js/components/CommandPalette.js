@@ -40,27 +40,27 @@ class CommandPalette {
 
         <!-- Command List -->
         <div id="cmd-results" class="max-h-72 overflow-y-auto p-2 space-y-1">
-          <button onclick="router.navigate(overview); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('overview'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-gauge w-4"></i><span>Open Cockpit Overview</span></span>
             <span class="text-[10px] text-[#506072]">View</span>
           </button>
-          <button onclick="router.navigate(engineering); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('engineering'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-microchip w-4"></i><span>Open Engineering Center & PCB Workspace</span></span>
             <span class="text-[10px] text-[#506072]">View</span>
           </button>
-          <button onclick="router.navigate(knowledge); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('knowledge'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-book-bookmark w-4"></i><span>Search Component Datasheets & Vault</span></span>
             <span class="text-[10px] text-[#506072]">Vault</span>
           </button>
-          <button onclick="router.navigate(tasks); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('tasks'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-list-check w-4"></i><span>Manage Tasks & Deliverables</span></span>
             <span class="text-[10px] text-[#506072]">Tasks</span>
           </button>
-          <button onclick="router.navigate(approvals); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('approvals'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-shield-halved w-4"></i><span>Check Pending Approvals (HITL)</span></span>
             <span class="text-[10px] text-[#506072]">Security</span>
           </button>
-          <button onclick="router.navigate(system); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+          <button onclick="router.navigate('system'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
             <span class="flex items-center space-x-2"><i class="fa-solid fa-chart-line w-4"></i><span>System Health & Prometheus Telemetry</span></span>
             <span class="text-[10px] text-[#506072]">Metrics</span>
           </button>

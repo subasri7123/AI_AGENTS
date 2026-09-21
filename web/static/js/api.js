@@ -3,10 +3,10 @@
 // ==============================================================================
 const API = {
   async request(endpoint, options = {}) {
-    const correlationId = web- + Math.random().toString(36).substring(2, 10);
+    const correlationId = "web-" + Math.random().toString(36).substring(2, 10);
     const headers = {
-      Content-Type: application/json,
-      X-Correlation-ID: correlationId,
+      "Content-Type": "application/json",
+      "X-Correlation-ID": correlationId,
       ...(options.headers || {})
     };
 
@@ -18,74 +18,74 @@ const API = {
         try { errorJson = JSON.parse(errorText); } catch { }
         throw new Error(errorJson?.detail || errorText || `HTTP ${response.status}`);
       }
-      const contentType = response.headers.get(content-type) || ;
-      if (contentType.includes(application/json)) {
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
         return await response.json();
       }
       return await response.text();
     } catch (err) {
-      console.error(`API Error on [${options.method || GET} ${endpoint}]:`, err);
+      console.error(`API Error on [${options.method || "GET"} ${endpoint}]:`, err);
       throw err;
     }
   },
 
   // Telemetry & Health
-  getHealth: () => API.request(/api/health),
-  getMetrics: () => API.request(/metrics),
-  getPublicInfo: () => API.request(/api/public-info),
-  getSettings: () => API.request(/api/settings),
-  updateSettings: (data) => API.request(/api/settings, { method: POST, body: JSON.stringify(data) }),
+  getHealth: () => API.request("/api/health"),
+  getMetrics: () => API.request("/metrics"),
+  getPublicInfo: () => API.request("/api/public-info"),
+  getSettings: () => API.request("/api/settings"),
+  updateSettings: (data) => API.request("/api/settings", { method: "POST", body: JSON.stringify(data) }),
 
   // Engineering Projects & Workspaces
-  getProjects: () => API.request(/api/work/projects),
-  createProject: (data) => API.request(/api/work/projects, { method: POST, body: JSON.stringify(data) }),
-  deleteProject: (id) => API.request(`/api/work/projects/${id}`, { method: DELETE }),
+  getProjects: () => API.request("/api/work/projects"),
+  createProject: (data) => API.request("/api/work/projects", { method: "POST", body: JSON.stringify(data) }),
+  deleteProject: (id) => API.request(`/api/work/projects/${id}`, { method: "DELETE" }),
 
   // Datasheets Vault
-  getDatasheets: () => API.request(/api/work/datasheets),
-  fetchDatasheet: (data) => API.request(/api/work/datasheets/fetch, { method: POST, body: JSON.stringify(data) }),
-  deleteDatasheet: (id) => API.request(`/api/work/datasheets/${id}`, { method: DELETE }),
+  getDatasheets: () => API.request("/api/work/datasheets"),
+  fetchDatasheet: (data) => API.request("/api/work/datasheets/fetch", { method: "POST", body: JSON.stringify(data) }),
+  deleteDatasheet: (id) => API.request(`/api/work/datasheets/${id}`, { method: "DELETE" }),
 
   // Work Milestone Logs
-  getWorkLogs: (projectName) => API.request(`/api/work/logs${projectName ? `?project_name=${encodeURIComponent(projectName)}` : }`),
-  createWorkLog: (data) => API.request(/api/work/logs, { method: POST, body: JSON.stringify(data) }),
+  getWorkLogs: (projectName) => API.request(`/api/work/logs${projectName ? `?project_name=${encodeURIComponent(projectName)}` : ""}`),
+  createWorkLog: (data) => API.request("/api/work/logs", { method: "POST", body: JSON.stringify(data) }),
 
   // Personal Tasks & Habits
-  getTasks: (status, category) => API.request(/api/tasks),
-  createTask: (data) => API.request(/api/tasks, { method: POST, body: JSON.stringify(data) }),
-  updateTaskStatus: (id, status) => API.request(`/api/tasks/${id}`, { method: PATCH, body: JSON.stringify({ status }) }),
-  deleteTask: (id) => API.request(`/api/tasks/${id}`, { method: DELETE }),
+  getTasks: (status, category) => API.request("/api/tasks"),
+  createTask: (data) => API.request("/api/tasks", { method: "POST", body: JSON.stringify(data) }),
+  updateTaskStatus: (id, status) => API.request(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  deleteTask: (id) => API.request(`/api/tasks/${id}`, { method: "DELETE" }),
 
   // Reminders & Notes
-  getReminders: () => API.request(/api/reminders),
-  createReminder: (data) => API.request(/api/reminders, { method: POST, body: JSON.stringify(data) }),
-  deleteReminder: (id) => API.request(`/api/reminders/${id}`, { method: DELETE }),
-  getNotes: () => API.request(/api/notes),
-  createNote: (data) => API.request(/api/notes, { method: POST, body: JSON.stringify(data) }),
-  deleteNote: (id) => API.request(`/api/notes/${id}`, { method: DELETE }),
+  getReminders: () => API.request("/api/reminders"),
+  createReminder: (data) => API.request("/api/reminders", { method: "POST", body: JSON.stringify(data) }),
+  deleteReminder: (id) => API.request(`/api/reminders/${id}`, { method: "DELETE" }),
+  getNotes: () => API.request("/api/notes"),
+  createNote: (data) => API.request("/api/notes", { method: "POST", body: JSON.stringify(data) }),
+  deleteNote: (id) => API.request(`/api/notes/${id}`, { method: "DELETE" }),
 
   // Finances & Health
-  getFinances: () => API.request(/api/finances),
-  createFinance: (data) => API.request(/api/finances, { method: POST, body: JSON.stringify(data) }),
-  deleteFinance: (id) => API.request(`/api/finances/${id}`, { method: DELETE }),
-  getProductivity: () => API.request(/api/productivity),
-  createProductivity: (data) => API.request(/api/productivity, { method: POST, body: JSON.stringify(data) }),
-  getHealthStats: () => API.request(/api/health-tracker),
-  addWater: (ml) => API.request(/api/health-tracker/water, { method: POST, body: JSON.stringify({ amount_ml: ml }) }),
-  getBriefing: () => API.request(/api/briefing),
+  getFinances: () => API.request("/api/finances"),
+  createFinance: (data) => API.request("/api/finances", { method: "POST", body: JSON.stringify(data) }),
+  deleteFinance: (id) => API.request(`/api/finances/${id}`, { method: "DELETE" }),
+  getProductivity: () => API.request("/api/productivity"),
+  createProductivity: (data) => API.request("/api/productivity", { method: "POST", body: JSON.stringify(data) }),
+  getHealthStats: () => API.request("/api/health-tracker"),
+  addWater: (ml) => API.request("/api/health-tracker/water", { method: "POST", body: JSON.stringify({ amount_ml: ml }) }),
+  getBriefing: () => API.request("/api/briefing"),
 
   // HITL Approvals & Background Jobs
-  getPendingApprovals: () => API.request(/api/approvals/pending),
-  approveRequest: (id) => API.request(`/api/approvals/${id}/approve`, { method: POST }),
-  rejectRequest: (id) => API.request(`/api/approvals/${id}/reject`, { method: POST }),
+  getPendingApprovals: () => API.request("/api/approvals/pending"),
+  approveRequest: (id) => API.request(`/api/approvals/${id}/approve`, { method: "POST" }),
+  rejectRequest: (id) => API.request(`/api/approvals/${id}/reject`, { method: "POST" }),
   getJobs: (limit = 50) => API.request(`/api/jobs?limit=${limit}`),
-  cancelJob: (id) => API.request(`/api/jobs/${id}/cancel`, { method: POST }),
+  cancelJob: (id) => API.request(`/api/jobs/${id}/cancel`, { method: "POST" }),
 
   // Domain Events & Chat / ReAct
   getEvents: (limit = 50) => API.request(`/api/events?limit=${limit}`),
-  sendChat: (message, agentId = auto) => API.request(/api/chat, { method: POST, body: JSON.stringify({ message, agent_id: agentId }) }),
-  getChatHistory: (agentId = auto) => API.request(`/api/chat/history?agent_id=${encodeURIComponent(agentId)}`),
-  executeReAct: (prompt) => API.request(/api/react, { method: POST, body: JSON.stringify({ prompt }) })
+  sendChat: (message, agentId = "auto") => API.request("/api/chat", { method: "POST", body: JSON.stringify({ message, agent_id: agentId }) }),
+  getChatHistory: (agentId = "auto") => API.request(`/api/chat/history?agent_id=${encodeURIComponent(agentId)}`),
+  executeReAct: (prompt) => API.request("/api/react", { method: "POST", body: JSON.stringify({ prompt }) })
 };
 
 window.API = API;

@@ -30,7 +30,7 @@ class AppShell {
               <!-- OVERVIEW -->
               <div>
                 <div class="px-2 mb-1.5 mono-label">Overview</div>
-                <button onclick="router.navigate(overview)" data-nav="overview" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                <button onclick="router.navigate('overview')" data-nav="overview" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                   <i class="fa-solid fa-gauge text-xs w-4"></i>
                   <span>Cockpit</span>
                 </button>
@@ -40,15 +40,15 @@ class AppShell {
               <div>
                 <div class="px-2 mb-1.5 mono-label">Workspace</div>
                 <div class="space-y-0.5">
-                  <button onclick="router.navigate(projects)" data-nav="projects" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('projects')" data-nav="projects" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-folder-tree text-xs w-4"></i>
                     <span>Projects</span>
                   </button>
-                  <button onclick="router.navigate(engineering)" data-nav="engineering" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('engineering')" data-nav="engineering" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-microchip text-xs w-4"></i>
                     <span>Engineering</span>
                   </button>
-                  <button onclick="router.navigate(knowledge)" data-nav="knowledge" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('knowledge')" data-nav="knowledge" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-book-bookmark text-xs w-4"></i>
                     <span>Knowledge Vault</span>
                   </button>
@@ -59,15 +59,15 @@ class AppShell {
               <div>
                 <div class="px-2 mb-1.5 mono-label">Operations</div>
                 <div class="space-y-0.5">
-                  <button onclick="router.navigate(tasks)" data-nav="tasks" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('tasks')" data-nav="tasks" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-list-check text-xs w-4"></i>
                     <span>Tasks & Habits</span>
                   </button>
-                  <button onclick="router.navigate(activity)" data-nav="activity" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('activity')" data-nav="activity" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-terminal text-xs w-4"></i>
                     <span>Activity Log</span>
                   </button>
-                  <button onclick="router.navigate(approvals)" data-nav="approvals" class="nav-btn w-full flex items-center justify-between px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('approvals')" data-nav="approvals" class="nav-btn w-full flex items-center justify-between px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <div class="flex items-center space-x-2.5">
                       <i class="fa-solid fa-shield-halved text-xs w-4"></i>
                       <span>Approvals</span>
@@ -80,7 +80,7 @@ class AppShell {
               <!-- PERSONAL -->
               <div>
                 <div class="px-2 mb-1.5 mono-label">Personal</div>
-                <button onclick="router.navigate(personal)" data-nav="personal" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                <button onclick="router.navigate('personal')" data-nav="personal" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                   <i class="fa-solid fa-user-astronaut text-xs w-4"></i>
                   <span>Personal Ops</span>
                 </button>
@@ -90,11 +90,11 @@ class AppShell {
               <div>
                 <div class="px-2 mb-1.5 mono-label">System</div>
                 <div class="space-y-0.5">
-                  <button onclick="router.navigate(agents)" data-nav="agents" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('agents')" data-nav="agents" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-network-wired text-xs w-4"></i>
                     <span>Agents Center</span>
                   </button>
-                  <button onclick="router.navigate(system)" data-nav="system" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                  <button onclick="router.navigate('system')" data-nav="system" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
                     <i class="fa-solid fa-chart-line text-xs w-4"></i>
                     <span>Observability</span>
                   </button>
@@ -212,7 +212,7 @@ class AppShell {
 
     toast.className = `pointer-events-auto px-4 py-2.5 rounded border ${styleClass} text-xs font-mono shadow-2xl flex items-center space-x-2.5 transition-all duration-200 transform translate-y-2 opacity-0`;
     toast.innerHTML = `
-      <span class="status-led ${type === ok ? led-ok : type === danger ? led-danger : led-warn}"></span>
+      <span class="status-led ${type === 'ok' ? 'led-ok' : type === 'danger' ? 'led-danger' : 'led-warn'}"></span>
       <span>${message}</span>
     `;
 
