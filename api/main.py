@@ -548,6 +548,7 @@ if static_dir.exists():
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 @app.get("/")
+@app.head("/")
 async def serve_index():
     index_path = web_dir / "templates" / "index.html"
     if index_path.exists():
