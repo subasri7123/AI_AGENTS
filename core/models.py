@@ -2,7 +2,7 @@
 # OmniAgent Unified Data Models (PostgreSQL & SQLite Dual-Engine Support)
 # ==============================================================================
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
 
@@ -15,7 +15,7 @@ class TenantModel(BaseModel):
     slug: str
     name: str
     tier: str = "personal"
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class UserModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -24,7 +24,7 @@ class UserModel(BaseModel):
     full_name: str
     role: str = "owner"
     telegram_chat_id: Optional[str] = None
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 # --- Engineering Project & Knowledge ---
 class ProjectModel(BaseModel):
@@ -37,8 +37,8 @@ class ProjectModel(BaseModel):
     status: str = "active"
     folder_path: str = ""
     metadata: Dict[str, Any] = Field(default_factory=dict)
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class DatasheetModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -54,7 +54,7 @@ class DatasheetModel(BaseModel):
     mime_type: str = "application/pdf"
     source_url: str = ""
     extracted_text: str = ""
-    downloaded_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    downloaded_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class WorkLogModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -63,7 +63,7 @@ class WorkLogModel(BaseModel):
     title: str
     details: str = ""
     metadata: Dict[str, Any] = Field(default_factory=dict)
-    logged_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    logged_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class DesignDecisionModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -72,7 +72,7 @@ class DesignDecisionModel(BaseModel):
     rationale: str
     alternatives: str = ""
     status: str = "approved"
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 # --- Personal Operations ---
 class TaskModel(BaseModel):
@@ -83,8 +83,8 @@ class TaskModel(BaseModel):
     priority: str = "medium"
     status: str = "pending"
     due_date: str = ""
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class FinanceModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -93,7 +93,7 @@ class FinanceModel(BaseModel):
     category: str = "General"
     description: str = ""
     date: str = Field(default_factory=lambda: date.today().isoformat())
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class ProductivityLogModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -102,7 +102,7 @@ class ProductivityLogModel(BaseModel):
     screen_time_hours: float = 0.0
     category: str = "Focus Work"
     notes: str = ""
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class HealthLogModel(BaseModel):
     id: str = Field(default_factory=generate_uuid)
@@ -113,8 +113,8 @@ class HealthLogModel(BaseModel):
     workout_type: str = "Workout"
     steps: int = 0
     mood: str = "good"
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 # --- Jobs & Approvals ---
 class JobModel(BaseModel):
@@ -126,7 +126,7 @@ class JobModel(BaseModel):
     retry_count: int = 0
     max_retries: int = 3
     error: Optional[str] = None
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     completed_at: Optional[str] = None
 
 class ApprovalModel(BaseModel):
@@ -137,7 +137,7 @@ class ApprovalModel(BaseModel):
     description: str
     payload: Dict[str, Any] = Field(default_factory=dict)
     status: str = "pending"  # 'pending', 'approved', 'rejected'
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     reviewed_at: Optional[str] = None
 
 class MemoryModel(BaseModel):
@@ -146,4 +146,4 @@ class MemoryModel(BaseModel):
     memory_type: str  # 'fact', 'decision', 'preference', 'technical_constraint'
     content: str
     confidence: float = 1.0
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
