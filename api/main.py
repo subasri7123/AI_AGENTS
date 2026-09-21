@@ -208,6 +208,20 @@ async def cancel_job(job_id: str):
         raise HTTPException(status_code=400, detail="Cannot cancel job: job not found or not in cancellable state")
     return {"success": True, "job_id": job_id}
 
+@app.post("/api/react")
+async def execute_react(req: Dict[str, Any]):
+    prompt = req.get("prompt", "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Prompt is required")
+    from core.react_agent import react_agent
+    result = await react_agent.execute_step(prompt, user_id="api_client")
+    return result
+
+@app.get("/api/events")
+async def list_events(limit: int = 50):
+    from core.events import event_bus
+    return {"events": event_bus.get_history(limit=limit)}
+
 @app.get("/api/health")
 async def health():
     return {

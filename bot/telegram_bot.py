@@ -126,9 +126,9 @@ class TelegramService:
         from core.approvals import approval_manager
         res = await approval_manager.approve(req_id)
         if res.get("success"):
-            await update.message.reply_text(f"✅ Request  **APPROVED & EXECUTED**.", parse_mode="Markdown")
+            await update.message.reply_text(f"✅ Request `{req_id}` **APPROVED & EXECUTED**.", parse_mode="Markdown")
         else:
-            await update.message.reply_text(f"❌ {res.get(message)}")
+            await update.message.reply_text(f"❌ {res.get('message')}")
 
     async def reject_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not context.args:
@@ -138,9 +138,18 @@ class TelegramService:
         from core.approvals import approval_manager
         res = approval_manager.reject(req_id)
         if res.get("success"):
-            await update.message.reply_text(f"⛔ Request  **REJECTED & CANCELLED**.", parse_mode="Markdown")
+            await update.message.reply_text(f"⛔ Request `{req_id}` **REJECTED & CANCELLED**.", parse_mode="Markdown")
         else:
-            await update.message.reply_text(f"❌ {res.get(message)}")
+            await update.message.reply_text(f"❌ {res.get('message')}")
+
+    async def react_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not context.args:
+            await update.message.reply_text("Usage: ", parse_mode="Markdown")
+            return
+        prompt = " ".join(context.args)
+        from core.react_agent import react_agent
+        res = await react_agent.execute_step(prompt, user_id=str(update.effective_chat.id))
+        await update.message.reply_text(res.get("response", "Done."))
 
     async def work_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         res = await registry.dispatch("show work status", agent_id="work_agent")
@@ -206,6 +215,7 @@ class TelegramService:
             self.app.add_handler(CommandHandler("work", self.work_command))
             self.app.add_handler(CommandHandler("approve", self.approve_command))
             self.app.add_handler(CommandHandler("reject", self.reject_command))
+            self.app.add_handler(CommandHandler("react", self.react_command))
             self.app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
 
             await self.app.initialize()
