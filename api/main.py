@@ -7,7 +7,10 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
+import uuid
+import time
+from fastapi import Request
 from pydantic import BaseModel
 
 from config import settings, BASE_DIR, PUBLIC_URL_FILE
@@ -17,6 +20,7 @@ from core.scheduler import agent_scheduler
 from agents.personal_agent import PersonalAgent
 from agents.work_agent import WorkAgent
 from bot.telegram_bot import telegram_service
+from core.observability import metrics_collector
 
 logging.basicConfig(
     level=logging.INFO,
@@ -90,6 +94,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def telemetry_middleware(request: Request, call_next):
+    correlation_id = request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    response.headers["X-Correlation-ID"] = correlation_id
+    response.headers["X-Process-Time"] = f"{duration_ms}ms"
+    metrics_collector.record_request(request.method, request.url.path, response.status_code, duration_ms)
+    return response
+
 
 # Pydantic Models
 class ChatRequest(BaseModel):
@@ -222,15 +238,32 @@ async def list_events(limit: int = 50):
     from core.events import event_bus
     return {"events": event_bus.get_history(limit=limit)}
 
+@app.get("/metrics", response_class=PlainTextResponse)
+async def get_prometheus_metrics():
+    return PlainTextResponse(metrics_collector.generate_prometheus_metrics(), media_type="text/plain; version=0.0.4")
+
 @app.get("/api/health")
 async def health():
+    db_ok = False
+    try:
+        DB.get_tasks()
+        db_ok = True
+    except Exception:
+        pass
+
     return {
-        "status": "healthy",
+        "status": "healthy" if db_ok else "degraded",
         "app": settings.APP_NAME,
         "user": settings.USER_NAME,
+        "uptime_seconds": metrics_collector.get_uptime_seconds(),
         "active_agents": len(registry.list_agents()),
         "agents": [a["name"] for a in registry.list_agents()],
-        "llm_provider": settings.DEFAULT_LLM_PROVIDER
+        "subsystems": {
+            "database": "online" if db_ok else "unreachable",
+            "job_queue": job_queue.get_stats(),
+            "telegram_bot": "polling" if telegram_service._running else "idle",
+            "llm_provider": settings.DEFAULT_LLM_PROVIDER
+        }
     }
 
 @app.get("/api/public-info")

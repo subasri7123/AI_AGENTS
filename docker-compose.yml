@@ -1,0 +1,111 @@
+# ==============================================================================
+# OmniAgent Production Orchestration Stack
+# Services: API + Telegram Gateway, Background Worker, PostgreSQL, Redis, Cloudflare
+# ==============================================================================
+version: "3.8"
+
+services:
+  # 1. Primary API & Telegram Bot Gateway
+  omniagent-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: omniagent-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - omni-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # 2. Asynchronous Queue Worker (Hardware tasks, PDF verification)
+  omniagent-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: omniagent-worker
+    restart: unless-stopped
+    command: ["python3", "-c", "import asyncio; from core.queue import job_queue; asyncio.run(job_queue.start_worker_loop())"]
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - omni-network
+
+  # 3. Enterprise Multi-Tenancy Database (PostgreSQL 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: omniagent-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-omniagent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omni_secure_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-omniagent_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - omni-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omniagent} -d ${POSTGRES_DB:-omniagent_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 4. In-Memory Cache & Rate Limiter (Redis 7)
+  redis:
+    image: redis:7-alpine
+    container_name: omniagent-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - omni-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 5. Cloudflare Zero-Trust Secure Tunnel (Optional)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: omniagent-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - omni-network
+
+networks:
+  omni-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

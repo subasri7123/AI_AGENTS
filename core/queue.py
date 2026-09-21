@@ -80,6 +80,16 @@ class DurableJobQueue:
         logger.info(f"Enqueued job {job.id} of type '{job_type}'")
         return job
 
+    def get_stats(self) -> Dict[str, Any]:
+        statuses = {}
+        for j in self._jobs.values():
+            statuses[j.status] = statuses.get(j.status, 0) + 1
+        return {
+            "total_jobs": len(self._jobs),
+            "by_status": statuses,
+            "is_running": self._running
+        }
+
     def get_job(self, job_id: str) -> Optional[Job]:
         return self._jobs.get(job_id)
 
