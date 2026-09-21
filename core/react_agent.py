@@ -41,7 +41,7 @@ class ReActAgent:
             logger.info(f"ReAct loop iteration {iteration}/{self.max_iterations}")
 
             # 1. Reason / Tool Selection
-            decision = await self._decide_next_step(current_prompt, trace)
+            decision = await self._decide_next_step(current_prompt, trace, context=context)
             trace.append({"iteration": iteration, "decision": decision})
 
             # If agent decides on a final answer or no tool is needed:
@@ -125,7 +125,7 @@ class ReActAgent:
             "actions_taken": []
         }
 
-    async def _decide_next_step(self, prompt: str, trace: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def _decide_next_step(self, prompt: str, trace: List[Dict[str, Any]], context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Extracts tool calling decisions deterministically or via LLM prompt synthesis.
         """
@@ -185,10 +185,17 @@ class ReActAgent:
                 "thought": "User recorded an expense"
             }
 
-        # Fallback to conversational answer
+        # Intelligent conversational & domain routing via multi-agent cluster (Gemini)
+        from core.registry import registry
+        agent_res = await registry.dispatch(prompt, context=context)
+        content = agent_res.get("response", "")
+        if not content:
+            content = f"I processed your request: {prompt}"
+
         return {
             "type": "final_answer",
-            "content": f"I received your request: {prompt}. You can ask me to manage tasks, log hydration, or create engineering projects."
+            "content": content,
+            "agent_id": agent_res.get("agent_id")
         }
 
 react_agent = ReActAgent()

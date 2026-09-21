@@ -27,7 +27,7 @@ class AICommandBar {
         </form>
 
         <!-- Dynamic ReAct Reasoning Drawer -->
-        <div id="ai-cmd-drawer" class="hidden mt-2 pt-2 border-t border-[#1d2630] text-xs font-mono max-h-56 overflow-y-auto space-y-1.5"></div>
+        <div id="ai-cmd-drawer" class="hidden mt-2 pt-2 border-t border-[#1d2630] text-xs font-mono max-h-[32rem] overflow-y-auto space-y-2"></div>
       </div>
     `;
 
@@ -40,6 +40,43 @@ class AICommandBar {
       AICommandBar.execute(prompt);
       if (input) input.value = "";
     });
+  }
+
+  static formatMarkdown(text) {
+    if (!text) return "";
+    let html = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // Code blocks
+    html = html.replace(/```(?:[a-zA-Z0-9_-]+)?\n([\s\S]*?)```/g, '<pre class="bg-[#11161d] p-2.5 rounded border border-[#1d2630] my-2 text-[11px] overflow-x-auto text-[#00e599]"><code>$1</code></pre>');
+
+    // Inline code
+    html = html.replace(/`([^`]+)`/g, '<code class="bg-[#161d27] px-1.5 py-0.5 rounded text-[#00f0ff] text-[11px] border border-[#1d2630]">$1</code>');
+
+    // Headers
+    html = html.replace(/^### (.*$)/gim, '<h4 class="text-[#00f0ff] font-bold text-xs mt-3 mb-1 font-mono tracking-wide">$1</h4>');
+    html = html.replace(/^## (.*$)/gim, '<h3 class="text-[#00f0ff] font-bold text-sm mt-3 mb-1 font-mono tracking-wide">$1</h3>');
+    html = html.replace(/^# (.*$)/gim, '<h2 class="text-[#00f0ff] font-bold text-base mt-3 mb-1 font-mono tracking-wide">$1</h2>');
+
+    // Bold
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong class="text-[#f4f7fa] font-semibold">$1</strong>');
+
+    // Italic
+    html = html.replace(/\*([^*\n]+)\*/g, '<em class="text-[#8b98a8] italic">$1</em>');
+
+    // Horizontal rule
+    html = html.replace(/^---$/gim, '<div class="border-t border-[#1d2630] my-2"></div>');
+
+    // Bullet points
+    html = html.replace(/^[\*\-] (.*$)/gim, '<div class="flex items-start space-x-2 my-1 pl-1"><span class="text-[#00f0ff] flex-shrink-0">•</span><span class="text-[#f4f7fa]">$1</span></div>');
+
+    // Paragraph breaks
+    html = html.replace(/\n\n/g, '<div class="h-2"></div>');
+    html = html.replace(/\n/g, '<br/>');
+
+    return html;
   }
 
   static async execute(prompt) {
@@ -78,15 +115,20 @@ class AICommandBar {
         `;
       }
 
+      const agentBadge = res.agent_id ? `<span class="px-1.5 py-0.2 rounded bg-[#00f0ff]/10 text-[#00f0ff] text-[9px] border border-[#00f0ff]/30 uppercase font-mono">${res.agent_id}</span>` : "";
+
       drawer.innerHTML = `
         <div class="flex items-start justify-between">
-          <div class="space-y-1">
-            <div class="text-[10px] text-[#506072] uppercase">OmniAgent Response</div>
-            <div class="text-[#f4f7fa] whitespace-pre-wrap leading-relaxed">${res.response}</div>
+          <div class="space-y-1.5 flex-1 pr-3">
+            <div class="text-[10px] text-[#506072] uppercase flex items-center space-x-2">
+              <span>OmniAgent Response</span>
+              ${agentBadge}
+            </div>
+            <div class="text-[#f4f7fa] leading-relaxed text-xs font-mono">${AICommandBar.formatMarkdown(res.response)}</div>
             ${actionsHtml}
             ${hitlHtml}
           </div>
-          <button onclick="document.getElementById('ai-cmd-drawer').classList.add('hidden')" class="text-[#506072] hover:text-[#f4f7fa] text-xs px-1">✕</button>
+          <button onclick="document.getElementById('ai-cmd-drawer').classList.add('hidden')" class="text-[#506072] hover:text-[#f4f7fa] text-xs px-1 flex-shrink-0">✕</button>
         </div>
       `;
 

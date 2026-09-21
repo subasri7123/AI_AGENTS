@@ -17,14 +17,26 @@ class AgentRegistry:
         self._agents: Dict[str, BaseAgent] = {}
         self._default_agent_id: str = "personal_agent"
 
+    def _ensure_default_agents(self):
+        if not self._agents:
+            try:
+                from agents.personal_agent import PersonalAgent
+                from agents.work_agent import WorkAgent
+                self.register(PersonalAgent())
+                self.register(WorkAgent())
+            except Exception as e:
+                logger.warning(f"Could not lazy-load default agents: {e}")
+
     def register(self, agent: BaseAgent):
         self._agents[agent.agent_id] = agent
         logger.info(f"Registered agent: {agent.name} [{agent.agent_id}]")
 
     def get_agent(self, agent_id: str) -> Optional[BaseAgent]:
+        self._ensure_default_agents()
         return self._agents.get(agent_id)
 
     def get_default_agent(self) -> Optional[BaseAgent]:
+        self._ensure_default_agents()
         if self._default_agent_id in self._agents:
             return self._agents[self._default_agent_id]
         if self._agents:
@@ -32,9 +44,11 @@ class AgentRegistry:
         return None
 
     def list_agents(self) -> List[Dict[str, Any]]:
+        self._ensure_default_agents()
         return [agent.get_info() for agent in self._agents.values()]
 
     def determine_best_agent(self, message: str) -> BaseAgent:
+        self._ensure_default_agents()
         low = message.lower()
         if any(w in low for w in WORK_KEYWORDS):
             if "work_agent" in self._agents:
