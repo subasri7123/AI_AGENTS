@@ -3,753 +3,831 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OmniAgent Hub — Personal & Work Multi-Agent AI</title>
+  <title>Gowtham OS — Engineering & Executive Operations</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="/static/style.css" />
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            brand: {
-              500: '#8b5cf6',
-              600: '#7c3aed',
-            }
+            canvas: '#090C10',
+            surface: '#0F141C',
+            panel: '#141A24',
+            accent: '#2563EB',
           }
         }
       }
     }
   </script>
-  <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body class="bg-[#0b0f17] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-purple-600 selection:text-white">
+<body class="bg-[#090c10] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white">
 
-  <!-- Top Navigation Header -->
-  <header class="h-16 border-b border-slate-800 bg-[#111622]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20 text-white font-bold text-lg">
+  <!-- Top Enterprise Header -->
+  <header class="h-14 border-b border-white/[0.07] bg-[#0d121a]/95 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between sticky top-0 z-40">
+    <!-- Brand / System Title -->
+    <div class="flex items-center space-x-3.5">
+      <div class="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 font-semibold text-sm">
         <i class="fa-solid fa-microchip"></i>
       </div>
       <div>
         <div class="flex items-center space-x-2">
-          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">OmniAgent Hub</h1>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">Multi-Agent AI</span>
+          <span class="font-semibold text-sm tracking-tight text-white">GOWTHAM OS</span>
+          <span class="text-[11px] px-2 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono">v2.4</span>
         </div>
-        <p class="text-xs text-slate-400 hidden sm:block">Personal Life & Work (PCB, Firmware, Datasheets)</p>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Hardware Engineering & Executive Workspace</p>
       </div>
     </div>
 
-    <!-- Header Actions & Agent Switcher -->
-    <div class="flex items-center space-x-2.5">
-      <!-- Agent Switcher Dropdown -->
-      <div class="flex items-center space-x-1.5 bg-slate-900 border border-slate-700/80 rounded-xl px-2 py-1 text-xs">
-        <span class="text-slate-400 hidden sm:inline">Active Agent:</span>
-        <select id="chat-agent-selector" onchange="changeActiveAgent(this.value)" class="bg-transparent text-purple-300 font-semibold focus:outline-none cursor-pointer">
-          <option value="auto" class="bg-slate-900 text-slate-200">⚡ Auto-Route (Intelligent)</option>
-          <option value="personal_agent" class="bg-slate-900 text-slate-200">👤 Personal Activities Agent</option>
-          <option value="work_agent" class="bg-slate-900 text-slate-200">🛠️ Work, PCB & Firmware Agent</option>
-        </select>
+    <!-- Center System Status -->
+    <div class="hidden md:flex items-center space-x-3">
+      <!-- AI Engine Indicator -->
+      <div class="flex items-center space-x-2 px-2.5 py-1 rounded-md bg-[#121824] border border-white/[0.06] text-xs">
+        <span class="status-dot"></span>
+        <span class="text-slate-400 font-medium">Engine:</span>
+        <span id="header-ai-engine" class="text-blue-400 font-medium">Google Gemini</span>
       </div>
 
-      <!-- 1-Tap Telegram Link Button -->
-      <a id="header-telegram-btn" href="#" target="_blank" onclick="handleTelegramClick(event)" class="flex items-center space-x-2 px-3 py-1.5 text-xs font-semibold bg-[#229ED9]/20 hover:bg-[#229ED9]/30 text-[#229ED9] rounded-xl border border-[#229ED9]/40 shadow-sm transition">
-        <i class="fa-brands fa-telegram text-sm"></i>
-        <span id="header-telegram-text" class="hidden sm:inline">Telegram</span>
-      </a>
+      <!-- Cloudflare Tunnel Status -->
+      <div class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#121824] border border-white/[0.06] text-xs">
+        <i class="fa-solid fa-shield-halved text-emerald-400 text-[11px]"></i>
+        <span class="text-slate-300 font-medium">Encrypted Ingress</span>
+      </div>
 
-      <!-- Daily Briefing Button -->
-      <button onclick="requestBriefing()" class="hidden md:flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 rounded-xl border border-purple-500/30 transition">
-        <i class="fa-solid fa-sun text-yellow-400"></i>
-        <span>Briefing</span>
+      <!-- Telegram Bot Link -->
+      <a id="header-telegram-btn" href="https://t.me/GowthamPersonalBot" target="_blank" class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#229ED9]/15 hover:bg-[#229ED9]/25 border border-[#229ED9]/30 text-[#229ED9] text-xs font-medium transition">
+        <i class="fa-brands fa-telegram"></i>
+        <span id="header-telegram-text">@GowthamPersonalBot</span>
+      </a>
+    </div>
+
+    <!-- Right Header Actions -->
+    <div class="flex items-center space-x-2">
+      <button onclick="requestBriefing()" class="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md border border-white/[0.08] transition">
+        <i class="fa-solid fa-bolt text-amber-400"></i>
+        <span class="hidden sm:inline">Executive Briefing</span>
       </button>
 
-      <!-- Active Status Badge -->
-      <div class="flex items-center space-x-2 px-2.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs">
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-        <span class="text-slate-300 font-medium" id="header-status">2 Agents Online</span>
-      </div>
+      <button onclick="openSettingsModal()" class="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium bg-[#131b28] hover:bg-[#1a2436] text-blue-400 rounded-md border border-blue-500/30 transition">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Settings & Keys</span>
+      </button>
     </div>
   </header>
 
-  <!-- Main View Container -->
-  <div class="flex-1 flex overflow-hidden">
-    
-    <!-- Sidebar Navigation -->
-    <aside class="w-64 border-r border-slate-800 bg-[#0d121c] flex flex-col justify-between hidden md:flex">
-      <div class="p-3 space-y-1 overflow-y-auto">
-        <div class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Core Channels</div>
-        
-        <button onclick="switchTab('chat')" id="tab-btn-chat" class="tab-btn active w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
-          <i class="fa-solid fa-comments w-5 text-center text-purple-400"></i>
-          <span>Multi-Agent Chat</span>
-        </button>
+  <!-- Horizontal Navigation Bar -->
+  <nav class="border-b border-white/[0.06] bg-[#0c1017] px-4 lg:px-6 flex items-center justify-between overflow-x-auto">
+    <div class="flex items-center space-x-1 sm:space-x-2 py-1">
+      <button onclick="switchTab('cockpit')" id="tab-btn-cockpit" class="nav-tab active px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-gauge-high text-slate-400"></i>
+        <span>Cockpit</span>
+      </button>
 
-        <!-- WORK & ENGINEERING (AGENT #2) -->
-        <button onclick="switchTab('work')" id="tab-btn-work" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-microchip w-5 text-center text-cyan-400"></i>
-            <span>Work & Engineering</span>
+      <button onclick="switchTab('work')" id="tab-btn-work" class="nav-tab px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-microchip text-slate-400"></i>
+        <span>Hardware & Engineering</span>
+        <span id="work-proj-count" class="badge badge-blue">1 Proj</span>
+      </button>
+
+      <button onclick="switchTab('finances')" id="tab-btn-finances" class="nav-tab px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-wallet text-slate-400"></i>
+        <span>Finances</span>
+        <span id="nav-finances-badge" class="badge badge-green">₹ Live</span>
+      </button>
+
+      <button onclick="switchTab('productivity')" id="tab-btn-productivity" class="nav-tab px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-chart-line text-slate-400"></i>
+        <span>Productivity & Health</span>
+      </button>
+
+      <button onclick="switchTab('tasks')" id="tab-btn-tasks" class="nav-tab px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-list-check text-slate-400"></i>
+        <span>Tasks & Notes</span>
+        <span id="nav-task-count" class="badge badge-slate">0</span>
+      </button>
+
+      <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-3.5 py-2 rounded-t text-xs font-medium flex items-center space-x-2">
+        <i class="fa-solid fa-terminal text-slate-400"></i>
+        <span>Console & Assistant</span>
+      </button>
+    </div>
+
+    <!-- Active Route Indicator -->
+    <div class="hidden lg:flex items-center space-x-2 text-[11px] text-slate-400 pr-2">
+      <span>Agent Context:</span>
+      <select id="chat-agent-selector" onchange="changeActiveAgent(this.value)" class="bg-[#141a24] text-slate-200 border border-white/[0.08] rounded px-2 py-0.5 text-xs focus:outline-none focus:border-blue-500">
+        <option value="auto">⚡ Dynamic Intent Router</option>
+        <option value="work_agent">🛠️ Hardware & Firmware Agent</option>
+        <option value="personal_agent">👤 Personal Operations Agent</option>
+      </select>
+    </div>
+  </nav>
+
+  <!-- Main View Area -->
+  <main class="flex-1 p-4 lg:p-6 overflow-y-auto max-w-7xl mx-auto w-full">
+
+    <!-- ========================================================================= -->
+    <!-- TAB 1: COCKPIT / OVERVIEW -->
+    <!-- ========================================================================= -->
+    <section id="tab-cockpit" class="tab-content space-y-6">
+      <!-- Executive Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Metric 1: Financial Liquidity -->
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07] card-hover flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-medium uppercase tracking-wider text-[11px]">Net Cash Liquidity</span>
+            <i class="fa-solid fa-wallet text-emerald-400"></i>
           </div>
-          <span id="work-projects-badge" class="text-xs bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded-full border border-cyan-500/30">PCB</span>
-        </button>
-
-        <div class="pt-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Personal Management</div>
-
-        <button onclick="switchTab('finances')" id="tab-btn-finances" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-wallet w-5 text-center text-emerald-400"></i>
-            <span>Finances (In/Out)</span>
+          <div>
+            <div id="kpi-balance" class="text-2xl font-semibold text-white num-mono">₹ 0.00</div>
+            <div class="flex items-center space-x-3 text-xs text-slate-400 mt-2">
+              <span id="kpi-income" class="text-emerald-400 num-mono">+₹ 0</span>
+              <span class="text-slate-600">|</span>
+              <span id="kpi-expense" class="text-rose-400 num-mono">-₹ 0</span>
+            </div>
           </div>
-          <span id="finances-badge" class="text-xs bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">₹</span>
-        </button>
+        </div>
 
-        <button onclick="switchTab('productivity')" id="tab-btn-productivity" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-stopwatch w-5 text-center text-amber-400"></i>
-            <span>Productivity & Phone</span>
+        <!-- Metric 2: Deep Focus Ratio -->
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07] card-hover flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-medium uppercase tracking-wider text-[11px]">Focus vs Screen Time</span>
+            <i class="fa-solid fa-stopwatch text-blue-400"></i>
           </div>
-          <span id="prod-ratio-badge" class="text-xs bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/30">--%</span>
-        </button>
-
-        <button onclick="switchTab('health')" id="tab-btn-health" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-heart-pulse w-5 text-center text-rose-400"></i>
-            <span>Health & Fitness</span>
+          <div>
+            <div id="kpi-focus-ratio" class="text-2xl font-semibold text-white num-mono">0.0 hrs</div>
+            <div class="text-xs text-slate-400 mt-2 flex items-center justify-between">
+              <span>Focus: <strong id="kpi-focus-hours" class="text-blue-400 font-mono">0h</strong></span>
+              <span>Screen: <strong id="kpi-screen-hours" class="text-amber-400 font-mono">0h</strong></span>
+            </div>
           </div>
-          <span id="water-badge" class="text-xs bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/30">0ml</span>
-        </button>
+        </div>
 
-        <button onclick="switchTab('tasks')" id="tab-btn-tasks" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-list-check w-5 text-center text-blue-400"></i>
-            <span>Tasks & To-Dos</span>
+        <!-- Metric 3: Active Hardware Projects -->
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07] card-hover flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-medium uppercase tracking-wider text-[11px]">Engineering Projects</span>
+            <i class="fa-solid fa-microchip text-cyan-400"></i>
           </div>
-          <span id="tasks-badge" class="text-xs bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700">0</span>
-        </button>
-
-        <button onclick="switchTab('reminders')" id="tab-btn-reminders" class="tab-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <div class="flex items-center space-x-3">
-            <i class="fa-solid fa-bell w-5 text-center text-orange-400"></i>
-            <span>Reminders</span>
+          <div>
+            <div id="kpi-projects-count" class="text-2xl font-semibold text-white num-mono">1 Active</div>
+            <p id="kpi-project-name" class="text-xs text-slate-400 mt-2 truncate">Fault_Analyser (MachIntell)</p>
           </div>
-          <span id="reminders-badge" class="text-xs bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700">0</span>
-        </button>
+        </div>
 
-        <button onclick="switchTab('notes')" id="tab-btn-notes" class="tab-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-book-bookmark w-5 text-center text-teal-400"></i>
-          <span>Personal Notes</span>
-        </button>
-
-        <div class="pt-3 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">System</div>
-
-        <button onclick="switchTab('agents')" id="tab-btn-agents" class="tab-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-network-wired w-5 text-center text-purple-400"></i>
-          <span>Agent Hub (2 Active)</span>
-        </button>
-
-        <button onclick="switchTab('settings')" id="tab-btn-settings" class="tab-btn w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-sliders w-5 text-center text-pink-400"></i>
-          <span>Settings & Telegram</span>
-        </button>
-      </div>
-
-      <!-- User & URL Footer -->
-      <div class="p-3 border-t border-slate-800/80 space-y-2">
-        <div class="bg-slate-900/90 rounded-xl p-2.5 border border-slate-800 flex items-center space-x-2.5">
-          <div class="w-8 h-8 rounded-lg bg-cyan-600/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center font-bold text-xs">
-            <i class="fa-solid fa-network-wired"></i>
+        <!-- Metric 4: Hydration & Wellness -->
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07] card-hover flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-medium uppercase tracking-wider text-[11px]">Today's Hydration</span>
+            <i class="fa-solid fa-droplet text-sky-400"></i>
           </div>
-          <div class="overflow-hidden">
-            <p class="text-xs font-semibold text-slate-200 truncate" id="sidebar-user-name">Gowtham</p>
-            <p class="text-[10px] text-emerald-400 truncate flex items-center space-x-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-              <span id="sidebar-public-indicator">Public HTTPS Active</span>
-            </p>
+          <div>
+            <div id="kpi-hydration" class="text-2xl font-semibold text-white num-mono">0 ml</div>
+            <div class="text-xs text-slate-400 mt-2 flex items-center justify-between">
+              <span>Target: 2500 ml</span>
+              <button onclick="quickAddWater(250)" class="text-blue-400 hover:text-blue-300 font-medium">+250ml</button>
+            </div>
           </div>
         </div>
       </div>
-    </aside>
 
-    <!-- Mobile Nav Bar (Bottom) -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#111622] border-t border-slate-800 flex items-center justify-around z-40">
-      <button onclick="switchTab('chat')" class="flex flex-col items-center justify-center text-purple-400 text-xs">
-        <i class="fa-solid fa-comments text-base mb-1"></i>
-        <span>Chat</span>
-      </button>
-      <button onclick="switchTab('work')" class="flex flex-col items-center justify-center text-cyan-400 text-xs">
-        <i class="fa-solid fa-microchip text-base mb-1"></i>
-        <span>Work</span>
-      </button>
-      <button onclick="switchTab('finances')" class="flex flex-col items-center justify-center text-slate-400 hover:text-slate-200 text-xs">
-        <i class="fa-solid fa-wallet text-base mb-1"></i>
-        <span>Finance</span>
-      </button>
-      <button onclick="switchTab('health')" class="flex flex-col items-center justify-center text-slate-400 hover:text-slate-200 text-xs">
-        <i class="fa-solid fa-heart-pulse text-base mb-1"></i>
-        <span>Health</span>
-      </button>
-      <button onclick="switchTab('tasks')" class="flex flex-col items-center justify-center text-slate-400 hover:text-slate-200 text-xs">
-        <i class="fa-solid fa-list-check text-base mb-1"></i>
-        <span>Tasks</span>
-      </button>
-    </nav>
-
-    <!-- Main Content Area -->
-    <main class="flex-1 overflow-y-auto pb-20 md:pb-0 relative flex flex-col">
-      
-      <!-- TAB 1: LIVE MULTI-AGENT CHAT -->
-      <section id="tab-chat" class="tab-content flex-1 flex flex-col h-full">
-        <!-- Banner -->
-        <div class="px-6 py-3 border-b border-slate-800/80 bg-slate-900/40 flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div id="chat-header-icon" class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center text-xs">
-              <i class="fa-solid fa-microchip"></i>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-slate-200" id="chat-header-title">Multi-Agent Intelligence (Auto-Routing)</p>
-              <p class="text-[11px] text-slate-400" id="chat-header-desc">Ask personal tasks or firmware/PCB/datasheets questions</p>
-            </div>
-          </div>
-          <button onclick="clearChatUI()" class="text-xs text-slate-400 hover:text-slate-200 hover:underline">Clear</button>
-        </div>
-
-        <!-- Chat Messages Container -->
-        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-          <!-- Welcome Card -->
-          <div class="flex items-start space-x-3 max-w-2xl">
-            <div class="w-8 h-8 rounded-lg bg-cyan-600 flex items-center justify-center text-white text-xs flex-shrink-0">
-              <i class="fa-solid fa-microchip"></i>
-            </div>
-            <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl rounded-tl-none p-4 text-sm text-slate-200 leading-relaxed shadow-sm">
-              <p class="font-semibold text-cyan-400 mb-1">🛠️ Work & Personal Multi-Agent System Ready!</p>
-              <p>You can chat with your <strong>Work Agent</strong> for PCB & firmware tasks or your <strong>Personal Agent</strong>. Try these:</p>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <button onclick="sendQuickPrompt('Fetch datasheet for ESP32-WROOM-32 for project Fault_Analyser')" class="text-xs bg-slate-900 hover:bg-cyan-900/40 border border-slate-700 text-cyan-300 px-2.5 py-1 rounded-lg transition">
-                  📄 Fetch ESP32 Datasheet
-                </button>
-                <button onclick="sendQuickPrompt('Download datasheet INA219 for project Fault_Analyser')" class="text-xs bg-slate-900 hover:bg-cyan-900/40 border border-slate-700 text-cyan-300 px-2.5 py-1 rounded-lg transition">
-                  📄 Fetch INA219 Datasheet
-                </button>
-                <button onclick="sendQuickPrompt('Log firmware: Implemented UART DMA communication with PIC MCU')" class="text-xs bg-slate-900 hover:bg-cyan-900/40 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-lg transition">
-                  💻 Log Firmware Milestone
-                </button>
-                <button onclick="sendQuickPrompt('Show work status')" class="text-xs bg-slate-900 hover:bg-cyan-900/40 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-lg transition">
-                  🛠️ Work Projects Overview
-                </button>
-                <button onclick="sendQuickPrompt('Give me my daily briefing')" class="text-xs bg-slate-900 hover:bg-purple-900/40 border border-slate-700 text-purple-300 px-2.5 py-1 rounded-lg transition">
-                  ☀️ Personal Briefing
-                </button>
+      <!-- Main Cockpit Split: Quick Hardware Status & Recent Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Left 2 Cols: Engineering Snapshot -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-white/[0.06] mb-4">
+              <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-diagram-project text-blue-400 text-sm"></i>
+                <h3 class="font-medium text-sm text-white">Hardware & Firmware Project Status</h3>
               </div>
+              <button onclick="switchTab('work')" class="text-xs text-blue-400 hover:text-blue-300 font-medium">Open Engineering Workspace →</button>
             </div>
-          </div>
-        </div>
 
-        <!-- Chat Input Bar -->
-        <div class="p-3 sm:p-4 border-t border-slate-800 bg-[#101520]">
-          <form id="chat-form" onsubmit="handleChatSubmit(event)" class="relative flex items-center">
-            <input 
-              type="text" 
-              id="chat-input" 
-              placeholder="Ask about PCB routing, firmware, fetch datasheet (e.g. ESP32, INA219), or log personal tasks..." 
-              class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-4 pr-24 py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 shadow-inner"
-              autocomplete="off"
-            />
-            <button 
-              type="submit" 
-              id="chat-submit-btn"
-              class="absolute right-2 px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-medium text-xs shadow-md transition flex items-center space-x-1.5"
-            >
-              <span>Send</span>
-              <i class="fa-solid fa-arrow-up"></i>
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <!-- TAB 2: WORK & ENGINEERING (AGENT #2) -->
-      <section id="tab-work" class="tab-content hidden p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center space-x-2">
-              <h2 class="text-xl font-bold text-white tracking-tight">Work, PCB & Firmware Hub</h2>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">Agent #2 Active</span>
-            </div>
-            <p class="text-xs text-slate-400 mt-0.5">Automated datasheet collection, project storage, and engineering progress monitor</p>
-          </div>
-          <div class="flex items-center space-x-2">
-            <button onclick="openFetchDatasheetModal()" class="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-cyan-600/20 flex items-center space-x-2 transition">
-              <i class="fa-solid fa-download"></i>
-              <span>Fetch Datasheet</span>
-            </button>
-            <button onclick="openNewProjectModal()" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-purple-600/20 flex items-center space-x-2 transition">
-              <i class="fa-solid fa-plus"></i>
-              <span>New Project</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Section 1: Active Engineering Projects -->
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center space-x-2">
-            <i class="fa-solid fa-folder-open text-cyan-400"></i>
-            <span>Active Engineering Projects</span>
-          </h3>
-          <div id="work-projects-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <p class="text-xs text-slate-500 col-span-3">Loading projects...</p>
-          </div>
-        </div>
-
-        <!-- Section 2: Datasheet & Component Vault -->
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="font-bold text-sm text-slate-200 flex items-center space-x-2">
-                <i class="fa-solid fa-file-pdf text-rose-400"></i>
-                <span>Datasheet & Component Vault</span>
-              </h3>
-              <p class="text-xs text-slate-400 mt-0.5">Stored in project folder and immediately viewable/downloadable</p>
-            </div>
-            <button onclick="openFetchDatasheetModal()" class="text-xs text-cyan-400 hover:underline font-medium">+ Collect Datasheet</button>
-          </div>
-          <div id="datasheets-container" class="space-y-2.5">
-            <p class="text-xs text-slate-500">Loading datasheets...</p>
-          </div>
-        </div>
-
-        <!-- Section 3: Work & Activity Stream -->
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-sm text-slate-200 flex items-center space-x-2">
-              <i class="fa-solid fa-timeline text-amber-400"></i>
-              <span>Engineering Milestone & Activity Stream</span>
-            </h3>
-            <button onclick="openLogWorkModal()" class="text-xs text-cyan-400 hover:underline font-medium">+ Add Milestone Log</button>
-          </div>
-          <div id="work-logs-container" class="space-y-2.5">
-            <p class="text-xs text-slate-500">Loading logs...</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: FINANCES -->
-      <section id="tab-finances" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-bold text-white tracking-tight">Finances & Payment Manager</h2>
-            <p class="text-xs text-slate-400">Track daily expenses, income streams, and net savings</p>
-          </div>
-          <div class="flex items-center space-x-2">
-            <button onclick="openTransactionModal('expense')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-rose-600/20 flex items-center space-x-2 transition">
-              <i class="fa-solid fa-minus"></i>
-              <span>Add Expense</span>
-            </button>
-            <button onclick="openTransactionModal('income')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/20 flex items-center space-x-2 transition">
-              <i class="fa-solid fa-plus"></i>
-              <span>Add Income</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Total Income</span>
-              <i class="fa-solid fa-arrow-down-left text-emerald-400"></i>
-            </div>
-            <p id="fin-total-income" class="text-2xl font-bold text-emerald-400 mt-2">₹0.00</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Total Expenses</span>
-              <i class="fa-solid fa-arrow-up-right text-rose-400"></i>
-            </div>
-            <p id="fin-total-expense" class="text-2xl font-bold text-rose-400 mt-2">₹0.00</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Net Savings</span>
-              <i class="fa-solid fa-piggy-bank text-purple-400"></i>
-            </div>
-            <p id="fin-net-savings" class="text-2xl font-bold text-purple-400 mt-2">₹0.00</p>
-          </div>
-        </div>
-
-        <!-- Transactions History -->
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h3 class="font-bold text-sm text-slate-200">Recent Transactions</h3>
-          <div id="finances-list" class="space-y-2.5">
-            <p class="text-xs text-slate-500">Loading transactions...</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 4: PRODUCTIVITY -->
-      <section id="tab-productivity" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-bold text-white tracking-tight">Productive Hours vs Phone Screen Time</h2>
-            <p class="text-xs text-slate-400">Maximize focus and track smartphone distraction metrics</p>
-          </div>
-          <button onclick="openProductivityModal()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-amber-600/20 flex items-center space-x-2 transition">
-            <i class="fa-solid fa-plus"></i>
-            <span>Log Time & Usage</span>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <span class="text-xs font-medium text-slate-400">Total Focus Time</span>
-            <p id="prod-total-hours" class="text-2xl font-bold text-amber-400 mt-2">0.0 hrs</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <span class="text-xs font-medium text-slate-400">Phone Screen Time</span>
-            <p id="prod-screen-hours" class="text-2xl font-bold text-blue-400 mt-2">0.0 hrs</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <span class="text-xs font-medium text-slate-400">Focus Efficiency Ratio</span>
-            <p id="prod-ratio-pct" class="text-2xl font-bold text-emerald-400 mt-2">0%</p>
-            <div class="w-full bg-slate-800 rounded-full h-2 mt-2">
-              <div id="prod-progress-bar" class="bg-gradient-to-r from-amber-500 to-emerald-500 h-2 rounded-full" style="width: 0%"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h3 class="font-bold text-sm text-slate-200">Daily Focus Logs</h3>
-          <div id="productivity-logs" class="space-y-2.5">
-            <p class="text-xs text-slate-500">Loading productivity logs...</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 5: HEALTH & WELLBEING -->
-      <section id="tab-health" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-bold text-white tracking-tight">Daily Health & Wellbeing</h2>
-            <p class="text-xs text-slate-400">Hydration, sleep, and workout tracking</p>
-          </div>
-          <button onclick="openHealthModal()" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-rose-600/20 flex items-center space-x-2 transition">
-            <i class="fa-solid fa-pen-to-square"></i>
-            <span>Update Today's Health</span>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
-            <div>
+            <div class="p-4 rounded-md bg-[#0d121a] border border-white/[0.04] space-y-3">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-400">Hydration</span>
-                <i class="fa-solid fa-droplet text-blue-400"></i>
+                <div>
+                  <h4 class="font-medium text-slate-200 text-sm">Fault_Analyser</h4>
+                  <p class="text-xs text-slate-400">MachIntell Industrial Vibration & Diagnostics Controller</p>
+                </div>
+                <span class="badge badge-blue">Active Hardware</span>
               </div>
-              <p id="health-water-display" class="text-2xl font-bold text-blue-400 mt-2">0 ml</p>
-            </div>
-            <button onclick="quickAddWater(250)" class="mt-4 w-full py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-xs font-medium rounded-xl border border-blue-500/30 transition flex items-center justify-center space-x-1">
-              <i class="fa-solid fa-plus text-[10px]"></i>
-              <span>+250ml Glass</span>
-            </button>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Sleep</span>
-              <i class="fa-solid fa-moon text-indigo-400"></i>
-            </div>
-            <p id="health-sleep-display" class="text-2xl font-bold text-indigo-400 mt-2">0.0 hrs</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Workout</span>
-              <i class="fa-solid fa-dumbbell text-emerald-400"></i>
-            </div>
-            <p id="health-workout-display" class="text-2xl font-bold text-emerald-400 mt-2">0 mins</p>
-            <p id="health-wtype-display" class="text-[11px] text-slate-500 mt-0.5">None</p>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-400">Mood</span>
-              <i class="fa-solid fa-smile text-amber-400"></i>
-            </div>
-            <p id="health-mood-display" class="text-2xl font-bold text-amber-400 mt-2">Good 😊</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 6: TASKS -->
-      <section id="tab-tasks" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-white tracking-tight">Tasks & Activities</h2>
-          <button onclick="openNewTaskModal()" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl">Add Task</button>
-        </div>
-        <div id="tasks-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
-
-      <!-- TAB 7: REMINDERS -->
-      <section id="tab-reminders" class="tab-content hidden p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-6">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-white tracking-tight">Reminders & Alarms</h2>
-          <button onclick="openNewReminderModal()" class="px-3.5 py-2 bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold rounded-xl">Set Reminder</button>
-        </div>
-        <div id="reminders-container" class="space-y-3"></div>
-      </section>
-
-      <!-- TAB 8: NOTES -->
-      <section id="tab-notes" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-white tracking-tight">Notes & Ideas</h2>
-          <button onclick="openNewNoteModal()" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded-xl">New Note</button>
-        </div>
-        <div id="notes-container" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-      </section>
-
-      <!-- TAB 9: AGENT HUB (2 ACTIVE) -->
-      <section id="tab-agents" class="tab-content hidden p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-        <div>
-          <h2 class="text-xl font-bold text-white tracking-tight">OmniAgent Multi-Agent Registry</h2>
-          <p class="text-xs text-slate-400">Specialized autonomous agents operating 24/7 on your server</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Agent 1 Card -->
-          <div class="bg-slate-900/80 border border-purple-500/30 rounded-2xl p-5">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center text-lg font-bold">
-                <i class="fa-solid fa-user-check"></i>
-              </div>
-              <div>
-                <h3 class="font-bold text-sm text-white">Agent #1: Personal Activities Agent</h3>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Active</span>
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.04] text-xs">
+                <div><span class="text-slate-500 block">Processor</span><strong class="text-slate-300 font-mono">ESP32 + Traveo</strong></div>
+                <div><span class="text-slate-500 block">PCB Revision</span><strong class="text-slate-300 font-mono">v1.1 (Validated)</strong></div>
+                <div><span class="text-slate-500 block">Firmware</span><strong class="text-slate-300 font-mono">v0.4 Production</strong></div>
               </div>
             </div>
-            <p class="text-xs text-slate-300 mt-3 leading-relaxed">
-              Manages daily routines, to-dos, automated reminders, income/expenses, focus vs phone screen time, and hydration/sleep health.
-            </p>
-          </div>
 
-          <!-- Agent 2 Card -->
-          <div class="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-5">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 rounded-xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center text-lg font-bold">
-                <i class="fa-solid fa-microchip"></i>
-              </div>
-              <div>
-                <h3 class="font-bold text-sm text-white">Agent #2: Work, PCB & Firmware Agent</h3>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Active</span>
+            <!-- Recent Milestones -->
+            <div class="mt-4 pt-3 border-t border-white/[0.06]">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Recent Engineering Milestones</h4>
+              <div id="cockpit-recent-logs" class="space-y-2 text-xs text-slate-300">
+                <p class="text-slate-500">Loading recent logs...</p>
               </div>
             </div>
-            <p class="text-xs text-slate-300 mt-3 leading-relaxed">
-              Manages embedded engineering, PCB layout guidelines, firmware architecture, component datasheet collection, and work monitoring.
-            </p>
           </div>
         </div>
-      </section>
 
-      <!-- TAB 10: SETTINGS -->
-      <section id="tab-settings" class="tab-content hidden p-4 sm:p-6 max-w-3xl mx-auto w-full space-y-6">
-        <div>
-          <h2 class="text-xl font-bold text-white tracking-tight">Configuration & Telegram</h2>
-          <p class="text-xs text-slate-400">Telegram bot connection and LLM engine settings</p>
+        <!-- Right 1 Col: Quick Executive Actions -->
+        <div class="space-y-4">
+          <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5">
+            <h3 class="font-medium text-sm text-white mb-3">Quick Commands</h3>
+            <div class="space-y-2 text-xs">
+              <button onclick="openModal('modal-finance')" class="w-full flex items-center justify-between p-2.5 rounded bg-[#161c28] hover:bg-[#1c2434] border border-white/[0.06] text-slate-200 transition">
+                <span><i class="fa-solid fa-plus text-emerald-400 mr-2"></i>Record Transaction</span>
+                <span class="text-slate-500 font-mono">₹</span>
+              </button>
+              <button onclick="openModal('modal-fetch-ds')" class="w-full flex items-center justify-between p-2.5 rounded bg-[#161c28] hover:bg-[#1c2434] border border-white/[0.06] text-slate-200 transition">
+                <span><i class="fa-solid fa-download text-blue-400 mr-2"></i>Fetch Component Datasheet</span>
+                <span class="text-slate-500 font-mono">PDF</span>
+              </button>
+              <button onclick="openModal('modal-productivity')" class="w-full flex items-center justify-between p-2.5 rounded bg-[#161c28] hover:bg-[#1c2434] border border-white/[0.06] text-slate-200 transition">
+                <span><i class="fa-solid fa-clock text-amber-400 mr-2"></i>Log Focus Work Hours</span>
+                <span class="text-slate-500 font-mono">Hrs</span>
+              </button>
+              <button onclick="openModal('modal-log-work')" class="w-full flex items-center justify-between p-2.5 rounded bg-[#161c28] hover:bg-[#1c2434] border border-white/[0.06] text-slate-200 transition">
+                <span><i class="fa-solid fa-code-commit text-purple-400 mr-2"></i>Log Firmware / PCB Milestone</span>
+                <span class="text-slate-500 font-mono">Git</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Telegram Quick Connector -->
+          <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5 space-y-2.5">
+            <div class="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <i class="fa-brands fa-telegram text-[#229ED9]"></i>
+              <span>Mobile Operations</span>
+            </div>
+            <p class="text-xs text-slate-300">Interact with your personal and work agent via Telegram 24/7 on your mobile device.</p>
+            <a href="https://t.me/GowthamPersonalBot" target="_blank" class="block text-center py-2 rounded bg-[#229ED9]/15 hover:bg-[#229ED9]/25 text-[#229ED9] border border-[#229ED9]/30 text-xs font-medium transition">
+              Open @GowthamPersonalBot
+            </a>
+          </div>
         </div>
-        <form id="settings-form" onsubmit="saveSettings(event)" class="space-y-4 bg-slate-900/80 border border-slate-800 p-6 rounded-2xl">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Telegram Bot Username</label>
-            <input type="text" id="setting-telegram-bot-username" placeholder="e.g. GowthamPersonalBot" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Telegram Bot Token</label>
-            <input type="password" id="setting-telegram-token" placeholder="123456:ABC..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Active LLM Engine</label>
-            <select id="setting-provider" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200">
-              <option value="ollama">Ollama Local Qwen 2.5 (100% Free on EC2)</option>
-              <option value="groq">Groq (Free Tier - Ultra-fast Llama 3.3 70B)</option>
-              <option value="gemini">Google Gemini (Free Tier)</option>
-            </select>
-          </div>
-          <button type="submit" class="px-5 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-xl">Save Settings</button>
-        </form>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- MODAL: FETCH DATASHEET -->
-  <div id="modal-fetch-datasheet" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base text-white flex items-center space-x-2">
-          <i class="fa-solid fa-download text-cyan-400"></i>
-          <span>Collect Component Datasheet</span>
-        </h3>
-        <button onclick="closeModal('modal-fetch-datasheet')" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-      <form onsubmit="submitFetchDatasheet(event)" class="space-y-3">
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: HARDWARE & ENGINEERING -->
+    <!-- ========================================================================= -->
+    <section id="tab-work" class="tab-content hidden space-y-6">
+      <!-- Section Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.06]">
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Part Number / IC Model</label>
-          <input type="text" id="fetch-part-number" required placeholder="e.g. ESP32-WROOM-32, INA219, MAX31865, STM32F4" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+          <h2 class="text-lg font-semibold text-white tracking-tight">Hardware & Embedded Engineering</h2>
+          <p class="text-xs text-slate-400">Project monitoring, PCB layout revisions, firmware build logs, and component datasheet vault</p>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Target Project</label>
-          <input type="text" id="fetch-project-name" value="Fault_Analyser" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
-        </div>
-        <p class="text-[11px] text-slate-400">The agent will search, download, and store the PDF into <code class="text-cyan-400">data/projects/&lt;project&gt;/datasheets/</code> with direct 1-click view link.</p>
-        <div class="flex justify-end space-x-2 pt-2">
-          <button type="button" onclick="closeModal('modal-fetch-datasheet')" class="px-4 py-2 text-xs text-slate-400 hover:text-white">Cancel</button>
-          <button type="submit" id="fetch-datasheet-btn" class="px-4 py-2 text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl flex items-center space-x-1.5">
-            <i class="fa-solid fa-cloud-arrow-down"></i>
-            <span>Fetch & Save</span>
+        <div class="flex items-center space-x-2">
+          <button onclick="openModal('modal-fetch-ds')" class="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-download"></i>
+            <span>Fetch Datasheet</span>
+          </button>
+          <button onclick="openModal('modal-log-work')" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08] text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Log Milestone</span>
+          </button>
+          <button onclick="openModal('modal-new-work-project')" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08] text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-folder-plus"></i>
+            <span>New Project</span>
           </button>
         </div>
+      </div>
+
+      <!-- Project Cards Grid -->
+      <div id="work-projects-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Component Datasheet Vault Table -->
+      <div class="rounded-lg bg-[#111622] border border-white/[0.07] overflow-hidden">
+        <div class="p-4 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-file-pdf text-rose-400"></i>
+            <h3 class="font-medium text-sm text-white">Component Datasheet Vault</h3>
+          </div>
+          <div class="flex items-center space-x-2">
+            <input type="text" id="ds-search-input" onkeyup="filterDatasheets(this.value)" placeholder="Search part or project..." class="bg-[#090c10] border border-white/[0.08] rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500 w-52" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Part Number</th>
+                <th>Project</th>
+                <th>Description / Package</th>
+                <th>File Size</th>
+                <th>Secured Location</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="datasheets-tbody">
+              <!-- Rendered by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Engineering Milestones & Changelog -->
+      <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5">
+        <h3 class="font-medium text-sm text-white mb-4">Engineering Milestone Timeline</h3>
+        <div id="work-logs-container" class="space-y-3">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: FINANCIAL LEDGER -->
+    <!-- ========================================================================= -->
+    <section id="tab-finances" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.06]">
+        <div>
+          <h2 class="text-lg font-semibold text-white tracking-tight">Financial Intelligence & Ledger</h2>
+          <p class="text-xs text-slate-400">Track professional income, component purchases, server costs, and daily expenses</p>
+        </div>
+        <div class="flex items-center space-x-2">
+          <button onclick="openFinanceModal('income')" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-arrow-down"></i>
+            <span>Add Income</span>
+          </button>
+          <button onclick="openFinanceModal('expense')" class="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-arrow-up"></i>
+            <span>Add Expense</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Financial Metrics -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07]">
+          <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Total Recorded Inflow</span>
+          <span id="fin-total-income" class="text-xl font-semibold text-emerald-400 num-mono">₹ 0.00</span>
+        </div>
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07]">
+          <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Total Recorded Outflow</span>
+          <span id="fin-total-expense" class="text-xl font-semibold text-rose-400 num-mono">₹ 0.00</span>
+        </div>
+        <div class="p-4 rounded-lg bg-[#111622] border border-white/[0.07]">
+          <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Net Balance</span>
+          <span id="fin-net-balance" class="text-xl font-semibold text-white num-mono">₹ 0.00</span>
+        </div>
+      </div>
+
+      <!-- Ledger Table -->
+      <div class="rounded-lg bg-[#111622] border border-white/[0.07] overflow-hidden">
+        <div class="p-4 border-b border-white/[0.06] flex items-center justify-between">
+          <h3 class="font-medium text-sm text-white">Transaction History</h3>
+          <div class="flex items-center space-x-1 text-xs">
+            <button onclick="filterFinanceTable('all')" id="fin-filter-all" class="px-2.5 py-1 rounded bg-slate-800 text-slate-200">All</button>
+            <button onclick="filterFinanceTable('income')" id="fin-filter-income" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-400">Income</button>
+            <button onclick="filterFinanceTable('expense')" id="fin-filter-expense" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-400">Expense</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th class="text-right">Amount</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="finance-tbody">
+              <!-- Rendered by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 4: PRODUCTIVITY & HEALTH -->
+    <!-- ========================================================================= -->
+    <section id="tab-productivity" class="tab-content hidden space-y-6">
+      <div class="pb-4 border-b border-white/[0.06] flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-semibold text-white tracking-tight">Productivity & Personal Health</h2>
+          <p class="text-xs text-slate-400">Deep engineering focus metrics, phone usage ratio, hydration, and sleep monitoring</p>
+        </div>
+        <button onclick="openModal('modal-health')" class="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-heart-pulse"></i>
+          <span>Log Health Metrics</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Productivity Card -->
+        <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium text-sm text-white">Focus Work vs Screen Time</h3>
+            <button onclick="openModal('modal-productivity')" class="text-xs text-blue-400 hover:text-blue-300 font-medium">+ Log Hours</button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>Productive Engineering Hours</span>
+                <span id="prod-focus-val" class="font-mono text-blue-400">0 hrs</span>
+              </div>
+              <div class="w-full bg-[#090c10] rounded-full h-2 overflow-hidden border border-white/[0.04]">
+                <div id="prod-focus-bar" class="bg-blue-500 h-2 rounded-full" style="width: 50%;"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>Phone / Screen Time</span>
+                <span id="prod-screen-val" class="font-mono text-amber-400">0 hrs</span>
+              </div>
+              <div class="w-full bg-[#090c10] rounded-full h-2 overflow-hidden border border-white/[0.04]">
+                <div id="prod-screen-bar" class="bg-amber-500 h-2 rounded-full" style="width: 30%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-white/[0.06]">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Recent Focus Sessions</h4>
+            <div id="prod-logs-container" class="space-y-2 text-xs">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Health & Hydration Card -->
+        <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium text-sm text-white">Hydration & Daily Sleep</h3>
+            <span class="badge badge-green">Target: 2.5L Water</span>
+          </div>
+
+          <div class="p-4 rounded-md bg-[#0d121a] border border-white/[0.04] flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400 block">Today's Water Intake</span>
+              <span id="health-water-display" class="text-2xl font-semibold text-sky-400 num-mono">0 ml</span>
+            </div>
+            <div class="flex space-x-2">
+              <button onclick="quickAddWater(250)" class="px-3 py-1.5 rounded bg-sky-600/20 hover:bg-sky-600/30 text-sky-400 border border-sky-500/30 text-xs font-medium transition">+250 ml</button>
+              <button onclick="quickAddWater(500)" class="px-3 py-1.5 rounded bg-sky-600/20 hover:bg-sky-600/30 text-sky-400 border border-sky-500/30 text-xs font-medium transition">+500 ml</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded bg-[#0d121a] border border-white/[0.04]">
+              <span class="text-slate-500 block mb-1">Last Night's Sleep</span>
+              <strong id="health-sleep-display" class="text-base text-slate-200 font-mono">0.0 hrs</strong>
+            </div>
+            <div class="p-3 rounded bg-[#0d121a] border border-white/[0.04]">
+              <span class="text-slate-500 block mb-1">Workout & Activity</span>
+              <strong id="health-workout-display" class="text-base text-slate-200 font-mono">0 mins</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 5: TASKS & NOTES -->
+    <!-- ========================================================================= -->
+    <section id="tab-tasks" class="tab-content hidden space-y-6">
+      <div class="pb-4 border-b border-white/[0.06] flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-semibold text-white tracking-tight">Tasks, Reminders & Notes</h2>
+          <p class="text-xs text-slate-400">Keep track of urgent deliverables, background timers, and quick technical notes</p>
+        </div>
+        <div class="flex space-x-2">
+          <button onclick="openModal('modal-new-task')" class="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>New Task</span>
+          </button>
+          <button onclick="openModal('modal-new-reminder')" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08] text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-bell"></i>
+            <span>Set Reminder</span>
+          </button>
+          <button onclick="openModal('modal-new-note')" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08] text-xs font-medium flex items-center space-x-1.5 transition">
+            <i class="fa-solid fa-file-lines"></i>
+            <span>New Note</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Tasks Column -->
+        <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-4 space-y-3">
+          <h3 class="font-medium text-sm text-white pb-2 border-b border-white/[0.06]">Deliverables & Tasks</h3>
+          <div id="tasks-container" class="space-y-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Reminders Column -->
+        <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-4 space-y-3">
+          <h3 class="font-medium text-sm text-white pb-2 border-b border-white/[0.06]">Scheduled Reminders</h3>
+          <div id="reminders-container" class="space-y-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Notes Column -->
+        <div class="rounded-lg bg-[#111622] border border-white/[0.07] p-4 space-y-3">
+          <h3 class="font-medium text-sm text-white pb-2 border-b border-white/[0.06]">Engineering Notes</h3>
+          <div id="notes-container" class="space-y-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 6: CONSOLE & ASSISTANT (CHAT) -->
+    <!-- ========================================================================= -->
+    <section id="tab-chat" class="tab-content hidden flex flex-col h-[calc(100vh-140px)]">
+      <!-- Chat Header -->
+      <div class="p-3 border-b border-white/[0.06] bg-[#111622] rounded-t-lg flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-6 h-6 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-terminal"></i>
+          </div>
+          <div>
+            <h3 class="font-medium text-xs text-white" id="chat-header-title">Unified Multi-Agent Console</h3>
+            <p class="text-[11px] text-slate-400">Powered by Google Gemini 2.0 Flash</p>
+          </div>
+        </div>
+        <button onclick="clearChatFeed()" class="text-xs text-slate-500 hover:text-slate-300">Clear Feed</button>
+      </div>
+
+      <!-- Messages Stream -->
+      <div id="chat-messages" class="flex-1 bg-[#0d121a] p-4 overflow-y-auto space-y-3 font-sans text-xs">
+        <div class="chat-msg-agent p-3 text-slate-300">
+          <div class="flex items-center justify-between mb-1.5 text-slate-500 text-[10px]">
+            <span class="font-mono text-blue-400">Gemini Assistant</span>
+            <span>Live System</span>
+          </div>
+          <p>Ready. You can ask technical questions about PCB designs, request component datasheets, log expenses, or track your work hours.</p>
+        </div>
+      </div>
+
+      <!-- Prompt Input Bar -->
+      <div class="p-3 bg-[#111622] border-t border-white/[0.06] rounded-b-lg">
+        <form onsubmit="sendChatMessage(event)" class="flex items-center space-x-2">
+          <input type="text" id="chat-input" placeholder="Type an instruction (e.g. 'Fetch datasheet for ESP32', 'Spent ₹350 on lunch')..." class="flex-1 bg-[#090c10] border border-white/[0.08] rounded-md px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
+          <button type="submit" id="chat-send-btn" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-medium flex items-center space-x-1.5 transition">
+            <span>Send</span>
+            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODALS: CLEAN ENTERPRISE STYLING -->
+  <!-- ========================================================================= -->
+
+  <!-- Settings Modal (Google Gemini API Key & Telemetry) -->
+  <div id="modal-settings" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-lg p-6 space-y-4 modal-box shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-sliders text-blue-400"></i>
+          <h3 class="font-medium text-sm text-white">System Settings & AI Configuration</h3>
+        </div>
+        <button onclick="closeModal('modal-settings')" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+
+      <form onsubmit="saveSettings(event)" class="space-y-4 text-xs">
+        <!-- AI Provider Selection -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1">Primary AI Engine</label>
+          <select id="settings-llm-provider" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200">
+            <option value="gemini" selected>Google Gemini (Recommended - 2.0 Flash)</option>
+            <option value="groq">Groq Cloud (Llama 3.3 70B)</option>
+            <option value="ollama">Local Ollama (Offline Qwen 2.5)</option>
+          </select>
+        </div>
+
+        <!-- Gemini API Key Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-medium text-slate-300">Google Gemini API Key</label>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-400 hover:underline text-[11px]">Get Free Key ↗</a>
+          </div>
+          <input type="password" id="settings-gemini-key" placeholder="AIzaSy..." class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+          <p class="text-[11px] text-slate-500 mt-1">Get your free key with 15 RPM from Google AI Studio. Stored securely on your EC2 instance.</p>
+        </div>
+
+        <!-- Telegram Config -->
+        <div class="pt-2 border-t border-white/[0.06]">
+          <label class="block font-medium text-slate-300 mb-1">Telegram Bot Username</label>
+          <input type="text" id="settings-tg-username" placeholder="GowthamPersonalBot" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center justify-end space-x-2 pt-3 border-t border-white/[0.06]">
+          <button type="button" onclick="closeModal('modal-settings')" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium">Save Settings</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: NEW WORK PROJECT -->
-  <div id="modal-new-project" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base text-white">Create Work Project</h3>
-        <button onclick="closeModal('modal-new-project')" class="text-slate-400 hover:text-white">&times;</button>
+  <!-- Fetch Datasheet Modal -->
+  <div id="modal-fetch-ds" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <h3 class="font-medium text-sm text-white">Fetch Component Datasheet</h3>
+        <button onclick="closeModal('modal-fetch-ds')" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-      <form onsubmit="submitNewProject(event)" class="space-y-3">
+      <form onsubmit="submitFetchDatasheet(event)" class="space-y-3 text-xs">
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Project Name</label>
-          <input type="text" id="new-proj-name" required placeholder="e.g. Sensor_Hub_V2" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">MCU / Processor</label>
-            <input type="text" id="new-proj-mcu" placeholder="e.g. ESP32, STM32" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">PCB Revision</label>
-            <input type="text" id="new-proj-pcb" placeholder="e.g. v1.0, revB" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
-          </div>
+          <label class="block text-slate-400 mb-1">Component Part Number</label>
+          <input type="text" id="fetch-ds-part" required placeholder="e.g. INA219, ESP32-WROOM-32, STM32F401" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Description</label>
-          <input type="text" id="new-proj-desc" placeholder="Brief project purpose" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+          <label class="block text-slate-400 mb-1">Target Project Folder</label>
+          <input type="text" id="fetch-ds-project" value="Fault_Analyser" required class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
         </div>
         <div class="flex justify-end space-x-2 pt-2">
-          <button type="button" onclick="closeModal('modal-new-project')" class="px-4 py-2 text-xs text-slate-400 hover:text-white">Cancel</button>
-          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white rounded-xl">Create</button>
+          <button type="button" onclick="closeModal('modal-fetch-ds')" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" id="fetch-ds-submit-btn" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Download & Secure</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: LOG WORK MILESTONE -->
-  <div id="modal-log-work" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base text-white">Log Work Milestone</h3>
+  <!-- Finance Transaction Modal -->
+  <div id="modal-finance" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <h3 id="finance-modal-title" class="font-medium text-sm text-white">Record Transaction</h3>
+        <button onclick="closeModal('modal-finance')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="submitTransaction(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="trans-type" value="expense" />
+        <div>
+          <label class="block text-slate-400 mb-1">Amount (₹)</label>
+          <input type="number" step="0.01" id="trans-amount" required placeholder="0.00" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono text-sm" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Description</label>
+          <input type="text" id="trans-desc" required placeholder="e.g. PCB fabrication order, Freelance milestone" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Category</label>
+          <select id="trans-category" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200">
+            <option value="Electronics & Components">Electronics & Components</option>
+            <option value="Hardware & PCB">Hardware & PCB</option>
+            <option value="Software & Cloud">Software & Cloud</option>
+            <option value="Consulting / Freelance">Consulting / Freelance</option>
+            <option value="Salary">Salary</option>
+            <option value="Food & Living">Food & Living</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('modal-finance')" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" id="finance-submit-btn" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log Work Milestone Modal -->
+  <div id="modal-log-work" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <h3 class="font-medium text-sm text-white">Log Engineering Milestone</h3>
         <button onclick="closeModal('modal-log-work')" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-      <form onsubmit="submitLogWork(event)" class="space-y-3">
+      <form onsubmit="submitLogWork(event)" class="space-y-3 text-xs">
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Project</label>
-          <input type="text" id="log-work-project" value="Fault_Analyser" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          <label class="block text-slate-400 mb-1">Project</label>
+          <input type="text" id="log-work-project" value="Fault_Analyser" required class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Type</label>
-          <select id="log-work-type" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-            <option value="firmware">Firmware Milestone</option>
+          <label class="block text-slate-400 mb-1">Discipline / Type</label>
+          <select id="log-work-type" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200">
+            <option value="firmware">Firmware Development</option>
             <option value="pcb">PCB Layout & Routing</option>
-            <option value="hardware">Hardware & Component</option>
-            <option value="debug">Bug Fix & Debug</option>
+            <option value="hardware">Hardware & Components</option>
+            <option value="debug">Bug Fix & Verification</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Title</label>
-          <input type="text" id="log-work-title" required placeholder="e.g. FreeRTOS queue buffer implementation" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          <label class="block text-slate-400 mb-1">Title & Details</label>
+          <input type="text" id="log-work-title" required placeholder="e.g. Traveo CAN bus driver verified at 500kbps" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
         </div>
         <div class="flex justify-end space-x-2 pt-2">
-          <button type="button" onclick="closeModal('modal-log-work')" class="px-4 py-2 text-xs text-slate-400 hover:text-white">Cancel</button>
-          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl">Save</button>
+          <button type="button" onclick="closeModal('modal-log-work')" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Record Milestone</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- OTHER MODALS (FINANCE, PROD, HEALTH, TASK, REMINDER, NOTE) -->
-  <div id="modal-finance" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 id="finance-modal-title" class="font-bold text-white">Transaction</h3><button onclick="closeModal('modal-finance')">&times;</button></div>
-      <form onsubmit="submitTransaction(event)" class="space-y-3">
-        <input type="hidden" id="trans-type" value="expense" />
-        <input type="number" step="0.01" id="trans-amount" required placeholder="Amount (₹)" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="text" id="trans-desc" required placeholder="Description" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <select id="trans-category" class="w-full bg-slate-800 p-2 rounded-xl text-sm"><option value="Food">Food</option><option value="Tech">Tech</option><option value="Travel">Travel</option><option value="Salary">Salary</option><option value="General">General</option></select>
-        <button type="submit" id="finance-submit-btn" class="w-full p-2 bg-rose-600 rounded-xl text-xs font-semibold">Save</button>
+  <!-- Focus Hours Modal -->
+  <div id="modal-productivity" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <h3 class="font-medium text-sm text-white">Log Work & Phone Usage</h3>
+        <button onclick="closeModal('modal-productivity')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="submitProductivity(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Productive Deep Work (Hours)</label>
+          <input type="number" step="0.1" id="prod-input-hours" required placeholder="e.g. 5.5" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Phone Screen Time (Hours)</label>
+          <input type="number" step="0.1" id="prod-input-screen" placeholder="e.g. 1.5" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Focus Area</label>
+          <input type="text" id="prod-input-cat" placeholder="Firmware, KiCad PCB, Debugging" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('modal-productivity')" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Save Entry</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <div id="modal-productivity" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-bold text-white">Log Focus Time</h3><button onclick="closeModal('modal-productivity')">&times;</button></div>
-      <form onsubmit="submitProductivity(event)" class="space-y-3">
-        <input type="number" step="0.1" id="prod-input-hours" placeholder="Focus Hours" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="number" step="0.1" id="prod-input-screen" placeholder="Phone Screen Hours" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="text" id="prod-input-cat" placeholder="Category (e.g. Firmware, PCB)" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <button type="submit" class="w-full p-2 bg-amber-600 rounded-xl text-xs font-semibold">Save</button>
+  <!-- Health Modal -->
+  <div id="modal-health" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <h3 class="font-medium text-sm text-white">Daily Wellness Metrics</h3>
+        <button onclick="closeModal('modal-health')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="submitHealthUpdate(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Water Consumed (ml)</label>
+          <input type="number" id="health-input-water" placeholder="2500" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Sleep Duration (Hours)</label>
+          <input type="number" step="0.1" id="health-input-sleep" placeholder="7.5" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Workout Duration (Minutes)</label>
+          <input type="number" id="health-input-workout" placeholder="45" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('modal-health')" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Save Health Stats</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <div id="modal-health" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-bold text-white">Health Update</h3><button onclick="closeModal('modal-health')">&times;</button></div>
-      <form onsubmit="submitHealthUpdate(event)" class="space-y-3">
-        <input type="number" id="health-input-water" placeholder="Water (ml)" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="number" step="0.1" id="health-input-sleep" placeholder="Sleep (Hours)" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="number" id="health-input-workout" placeholder="Workout (Mins)" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <button type="submit" class="w-full p-2 bg-rose-600 rounded-xl text-xs font-semibold">Save</button>
+  <!-- Task, Reminder, Note, Project Modals -->
+  <div id="modal-new-task" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]"><h3 class="font-medium text-sm text-white">Create Task</h3><button onclick="closeModal('modal-new-task')">&times;</button></div>
+      <form onsubmit="submitNewTask(event)" class="space-y-3 text-xs">
+        <input type="text" id="new-task-title" required placeholder="Task title" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <select id="new-task-priority" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200"><option value="high">High Priority</option><option value="medium" selected>Medium Priority</option><option value="low">Low Priority</option></select>
+        <button type="submit" class="w-full py-2 bg-blue-600 text-white font-medium rounded">Add Task</button>
       </form>
     </div>
   </div>
 
-  <div id="modal-new-task" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-bold text-white">Add Task</h3><button onclick="closeModal('modal-new-task')">&times;</button></div>
-      <form onsubmit="submitNewTask(event)" class="space-y-3">
-        <input type="text" id="new-task-title" required placeholder="Task title" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <select id="new-task-priority" class="w-full bg-slate-800 p-2 rounded-xl text-sm"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select>
-        <button type="submit" class="w-full p-2 bg-purple-600 rounded-xl text-xs font-semibold">Save</button>
+  <div id="modal-new-reminder" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]"><h3 class="font-medium text-sm text-white">Create Reminder</h3><button onclick="closeModal('modal-new-reminder')">&times;</button></div>
+      <form onsubmit="submitNewReminder(event)" class="space-y-3 text-xs">
+        <input type="text" id="new-rem-title" required placeholder="Reminder text" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <input type="datetime-local" id="new-rem-time" required class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono" />
+        <button type="submit" class="w-full py-2 bg-blue-600 text-white font-medium rounded">Set Reminder</button>
       </form>
     </div>
   </div>
 
-  <div id="modal-new-reminder" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-bold text-white">Reminder</h3><button onclick="closeModal('modal-new-reminder')">&times;</button></div>
-      <form onsubmit="submitNewReminder(event)" class="space-y-3">
-        <input type="text" id="new-rem-title" required placeholder="Reminder text" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <input type="datetime-local" id="new-rem-time" required class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <button type="submit" class="w-full p-2 bg-orange-600 rounded-xl text-xs font-semibold">Save</button>
+  <div id="modal-new-note" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]"><h3 class="font-medium text-sm text-white">New Engineering Note</h3><button onclick="closeModal('modal-new-note')">&times;</button></div>
+      <form onsubmit="submitNewNote(event)" class="space-y-3 text-xs">
+        <input type="text" id="new-note-title" required placeholder="Note Subject" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <textarea id="new-note-content" rows="4" required placeholder="Technical notes, pinouts, calculation results..." class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200 font-mono"></textarea>
+        <button type="submit" class="w-full py-2 bg-blue-600 text-white font-medium rounded">Save Note</button>
       </form>
     </div>
   </div>
 
-  <div id="modal-new-note" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-bold text-white">Note</h3><button onclick="closeModal('modal-new-note')">&times;</button></div>
-      <form onsubmit="submitNewNote(event)" class="space-y-3">
-        <input type="text" id="new-note-title" required placeholder="Title" class="w-full bg-slate-800 p-2 rounded-xl text-sm" />
-        <textarea id="new-note-content" rows="3" required placeholder="Content" class="w-full bg-slate-800 p-2 rounded-xl text-sm"></textarea>
-        <button type="submit" class="w-full p-2 bg-teal-600 rounded-xl text-xs font-semibold">Save</button>
+  <div id="modal-new-work-project" class="fixed inset-0 modal-overlay hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#111622] border border-white/[0.1] rounded-lg w-full max-w-md p-6 space-y-4 modal-box">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]"><h3 class="font-medium text-sm text-white">Register Engineering Project</h3><button onclick="closeModal('modal-new-work-project')">&times;</button></div>
+      <form onsubmit="createWorkProject(event)" class="space-y-3 text-xs">
+        <input type="text" id="new-proj-name" required placeholder="Project Name (e.g. ANC_V1.2)" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <input type="text" id="new-proj-desc" placeholder="Description" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <input type="text" id="new-proj-mcu" placeholder="Microcontroller (e.g. STM32G4, Traveo)" class="w-full bg-[#090c10] border border-white/[0.08] rounded px-3 py-2 text-slate-200" />
+        <button type="submit" class="w-full py-2 bg-blue-600 text-white font-medium rounded">Create Project</button>
       </form>
     </div>
   </div>

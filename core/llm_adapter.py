@@ -9,30 +9,10 @@ logger = logging.getLogger("OmniAgent.LLM")
 
 class LLMAdapter:
     @staticmethod
-    async def call_groq(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
-        url = "https://api.groq.com/openai/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": model or "llama-3.3-70b-versatile",
-            "messages": messages,
-            "temperature": 0.6,
-            "max_tokens": 1024
-        }
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            return data["choices"][0]["message"]["content"]
-
-    @staticmethod
     async def call_gemini(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
         model_name = model or "gemini-2.0-flash"
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         
-        # Format for Gemini API
+        # Build contents array following Gemini REST API schema
         contents = []
         system_instruction = None
         for m in messages:
@@ -45,20 +25,59 @@ class LLMAdapter:
                     "parts": [{"text": m["content"]}]
                 })
         
-        payload = {"contents": contents}
+        payload: Dict[str, Any] = {"contents": contents}
         if system_instruction:
             payload["systemInstruction"] = system_instruction
 
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            resp = await client.post(url, json=payload)
+        # Attempt call with specified model, fallback to gemini-1.5-flash if needed
+        models_to_try = [model_name, "gemini-1.5-flash", "gemini-2.0-flash"]
+        # Deduplicate while preserving order
+        seen = set()
+        models_to_try = [m for m in models_to_try if not (m in seen or seen.add(m))]
+
+        last_error = None
+        for try_model in models_to_try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{try_model}:generateContent?key={api_key}"
+            try:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(url, json=payload)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        candidates = data.get("candidates", [])
+                        if candidates and "content" in candidates[0]:
+                            parts = candidates[0]["content"].get("parts", [])
+                            if parts:
+                                return parts[0].get("text", "")
+                        return "Received empty response from Gemini."
+                    
+                    err_json = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                    err_msg = err_json.get("error", {}).get("message", f"HTTP {resp.status_code}")
+                    last_error = err_msg
+                    logger.warning(f"Gemini call to {try_model} returned {resp.status_code}: {err_msg}")
+            except Exception as e:
+                last_error = str(e)
+                logger.warning(f"Gemini connection error for {try_model}: {e}")
+
+        return f"Gemini API returned error: {last_error}. Please verify your API key using /setkey <key>."
+
+    @staticmethod
+    async def call_groq(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": model or "llama-3.3-70b-versatile",
+            "messages": messages,
+            "temperature": 0.6,
+            "max_tokens": 1024
+        }
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
-            candidates = data.get("candidates", [])
-            if candidates and "content" in candidates[0]:
-                parts = candidates[0]["content"].get("parts", [])
-                if parts:
-                    return parts[0].get("text", "")
-            return "No response received from Gemini."
+            return data["choices"][0]["message"]["content"]
 
     @staticmethod
     async def call_openrouter(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
@@ -71,7 +90,7 @@ class LLMAdapter:
             "model": model or "meta-llama/llama-3.2-3b-instruct:free",
             "messages": messages
         }
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
@@ -81,7 +100,7 @@ class LLMAdapter:
     async def call_ollama(messages: List[Dict[str, str]], base_url: str, model: str) -> str:
         url = f"{base_url.rstrip('/')}/api/chat"
         payload = {
-            "model": model or "qwen2.5:3b",
+            "model": model or "qwen2.5:1.5b",
             "messages": messages,
             "stream": False
         }
@@ -108,36 +127,43 @@ class LLMAdapter:
         messages.append({"role": "user", "content": prompt})
 
         try:
-            # 1. Groq (Fastest free tier)
-            if provider == "groq" or (settings.GROQ_API_KEY and provider != "ollama"):
-                if settings.GROQ_API_KEY:
-                    return await cls.call_groq(messages, settings.GROQ_API_KEY, settings.GROQ_MODEL)
-            
-            # 2. Gemini
-            if provider == "gemini" or settings.GEMINI_API_KEY:
+            # 1. Google Gemini (Primary Default)
+            if provider == "gemini":
                 if settings.GEMINI_API_KEY:
                     return await cls.call_gemini(messages, settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
-                    
-            # 3. OpenRouter
-            if provider == "openrouter" or settings.OPENROUTER_API_KEY:
-                if settings.OPENROUTER_API_KEY:
-                    return await cls.call_openrouter(messages, settings.OPENROUTER_API_KEY, settings.OPENROUTER_MODEL)
+                else:
+                    return (
+                        "✨ **Gemini Engine Configured**\n\n"
+                        "Your Telegram bot is now set to use **Google Gemini**!\n"
+                        "To activate AI responses, please supply your free Gemini API key:\n\n"
+                        "👉 **Type in Telegram**: `/setkey <your_gemini_api_key>`\n"
+                        "*(or paste it in the Web Dashboard Settings panel)*\n\n"
+                        "Get a free API key at: https://aistudio.google.com/app/apikey"
+                    )
 
-            # 4. Ollama
+            # 2. Groq Cloud
+            if provider == "groq" and settings.GROQ_API_KEY:
+                return await cls.call_groq(messages, settings.GROQ_API_KEY, settings.GROQ_MODEL)
+
+            # 3. OpenRouter
+            if provider == "openrouter" and settings.OPENROUTER_API_KEY:
+                return await cls.call_openrouter(messages, settings.OPENROUTER_API_KEY, settings.OPENROUTER_MODEL)
+
+            # 4. Local Ollama
             if provider == "ollama":
                 return await cls.call_ollama(messages, settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL)
-                
-        except Exception as e:
-            logger.warning(f"Error calling {provider} LLM provider: {e}. Falling back to smart agent engine.")
 
-        # Fallback response engine (autonomous local processing)
+        except Exception as e:
+            logger.warning(f"Error calling {provider} LLM provider: {e}. Falling back to rule-based engine.")
+
+        # Autonomous local rule engine
         return cls._fallback_response(prompt)
 
     @staticmethod
     def _fallback_response(prompt: str) -> str:
         low = prompt.lower()
         if "hello" in low or "hi" in low or "hey" in low:
-            return f"Hello {settings.USER_NAME}! I am your Personal Assistant Agent. I am ready to manage your daily tasks, schedule reminders, save personal notes, and keep track of your regular activities. How can I help you right now?"
-        if "briefing" in low or "summary" in low or "status" in low:
-            return "Here is your quick briefing: Your personal agent is running 24/7 on your EC2 instance! Check your Tasks and Reminders tabs for up-to-date agenda items."
-        return f"I received your request: '{prompt}'. You can configure a free Groq or Gemini API key in Settings or .env for enhanced multi-agent reasoning, or tell me to add tasks, reminders, and notes directly!"
+            return f"Hello {settings.USER_NAME}! I am your personal and engineering assistant powered by Google Gemini. How can I assist you with your firmware, PCB, or daily schedule?"
+        if "briefing" in low or "summary" in low:
+            return "Executive Briefing: Your multi-agent operating system is active 24/7 on AWS EC2. Check your dashboard for live telemetry, task progress, and datasheet vaults."
+        return f"Request received: '{prompt}'. You can configure your Gemini API key via `/setkey <key>` in Telegram or through the Web Settings."

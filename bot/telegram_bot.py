@@ -27,24 +27,87 @@ class TelegramService:
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id = update.effective_chat.id
         user_name = update.effective_user.first_name
+        has_key = bool(settings.GEMINI_API_KEY)
+        key_status = "Active ✅" if has_key else "Key Required ⚠️ (Use /setkey)"
+
         welcome_text = (
-            f"👋 Hello {user_name}! I am your OmniAgent Personal & Work AI Assistant.\n\n"
-            f"Your Chat ID is: `{chat_id}`\n\n"
-            "I am connected to your server 24/7. You can message me anytime for:\n\n"
-            "🛠️ **Work & Engineering**:\n"
+            f"👋 Hello {user_name}! Welcome to your **OmniAgent Operating System**.\n\n"
+            f"🧠 **AI Engine**: `Google Gemini (gemini-2.0-flash)` [{key_status}]\n"
+            f"🆔 **Your Chat ID**: `{chat_id}`\n\n"
+            "**🛠️ Hardware & Engineering:**\n"
             "• `Fetch datasheet for ESP32`\n"
-            "• `Log firmware: FreeRTOS ADC sampling completed`\n"
-            "• `Log pcb: Verified 3.3V power rails`\n"
+            "• `Log firmware: Configured I2C DMA buffers for INA219`\n"
+            "• `Log pcb: Verified differential impedance on CAN bus`\n"
             "• `Show work status`\n\n"
-            "👤 **Personal Management**:\n"
-            "• 💰 `Spent 450 on lunch` | `Show my finances`\n"
-            "• 📈 `Log 4 hours productive work` | `Log 1.5 hrs screen time`\n"
-            "• 💧 `Drank 500ml water` | `Log 45 min workout`\n"
+            "**👤 Personal Management:**\n"
+            "• 💰 `Spent 450 on lunch` | `Show finances`\n"
+            "• 📈 `Log 5 hours productive focus` | `Log 1.5 hrs screen time`\n"
+            "• 💧 `Drank 500ml water` | `Slept 7.5 hours`\n"
             "• 📋 `Add task: Complete handover document`\n"
-            "• ⏰ `Remind me in 30 minutes to call client`\n"
-            "• ☀️ `/briefing`"
+            "• ☀️ `/briefing` | `/status` | `/setkey <api_key>`"
         )
         await update.message.reply_text(welcome_text, parse_mode="Markdown")
+
+    async def status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        has_key = bool(settings.GEMINI_API_KEY)
+        status_text = (
+            "📊 **OmniAgent System Telemetry**\n\n"
+            f"• **Active AI Engine**: `Google Gemini`\n"
+            f"• **Model**: `{settings.GEMINI_MODEL}`\n"
+            f"• **API Key**: `{'Configured ✅' if has_key else 'Missing ⚠️ (Set with /setkey)'}`\n"
+            f"• **Agents Online**: `Personal Lifecycle Agent`, `Work & Engineering Agent`\n"
+            f"• **Instance**: AWS EC2 Cloud\n"
+            "• **Status**: 🟢 24/7 Live"
+        )
+        await update.message.reply_text(status_text, parse_mode="Markdown")
+
+    async def model_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        has_key = bool(settings.GEMINI_API_KEY)
+        text = (
+            "🤖 **AI Model Configuration**\n\n"
+            f"• Provider: **Google Gemini**\n"
+            f"• Model: `{settings.GEMINI_MODEL}`\n"
+            f"• Key Status: `{'Configured ✅' if has_key else 'Missing ⚠️'}`\n\n"
+            "To update your Gemini key at any time:\n"
+            "`/setkey <your_gemini_api_key>`\n\n"
+            "Get a free API key at: https://aistudio.google.com/app/apikey"
+        )
+        await update.message.reply_text(text, parse_mode="Markdown")
+
+    async def setkey_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not context.args:
+            await update.message.reply_text(
+                "ℹ️ **How to configure your Gemini API Key**:\n\n"
+                "Send: `/setkey <your_gemini_api_key>`\n\n"
+                "Example:\n`/setkey AIzaSyD...`\n\n"
+                "Get your free key in 30 seconds at:\nhttps://aistudio.google.com/app/apikey",
+                parse_mode="Markdown"
+            )
+            return
+
+        key = context.args[0].strip()
+        if len(key) < 10:
+            await update.message.reply_text("❌ The provided key seems too short. Please verify and retry.")
+            return
+
+        settings.GEMINI_API_KEY = key
+        settings.DEFAULT_LLM_PROVIDER = "gemini"
+
+        # Persist to .env file
+        try:
+            from api.main import update_env_file
+            update_env_file("GEMINI_API_KEY", key)
+            update_env_file("DEFAULT_LLM_PROVIDER", "gemini")
+        except Exception as e:
+            logger.warning(f"Failed to update .env: {e}")
+
+        await update.message.reply_text(
+            "✅ **Google Gemini Engine Activated!**\n\n"
+            f"• Engine: **Google Gemini**\n"
+            f"• Model: `{settings.GEMINI_MODEL}`\n\n"
+            "You can now send any questions, engineering requests, or tasks!",
+            parse_mode="Markdown"
+        )
 
     async def briefing_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         res = await registry.dispatch("briefing", agent_id="personal_agent")
@@ -70,7 +133,7 @@ class TelegramService:
         except Exception:
             pass
         
-        # Dispatch with smart auto-routing (Work vs Personal)
+        # Dispatch to agent registry with Gemini backend
         result = await registry.dispatch(user_msg)
         reply = result.get("response", "Done.")
         
@@ -92,6 +155,9 @@ class TelegramService:
 
             self.app.add_handler(CommandHandler("start", self.start_command))
             self.app.add_handler(CommandHandler("help", self.start_command))
+            self.app.add_handler(CommandHandler("status", self.status_command))
+            self.app.add_handler(CommandHandler("model", self.model_command))
+            self.app.add_handler(CommandHandler("setkey", self.setkey_command))
             self.app.add_handler(CommandHandler("briefing", self.briefing_command))
             self.app.add_handler(CommandHandler("tasks", self.tasks_command))
             self.app.add_handler(CommandHandler("work", self.work_command))
