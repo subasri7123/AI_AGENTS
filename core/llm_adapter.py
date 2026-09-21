@@ -10,7 +10,7 @@ logger = logging.getLogger("OmniAgent.LLM")
 class LLMAdapter:
     @staticmethod
     async def call_gemini(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
-        model_name = model or "gemini-2.0-flash"
+        model_name = model or "gemini-3.6-flash"
         
         # Build contents array following Gemini REST API schema
         contents = []
@@ -30,10 +30,10 @@ class LLMAdapter:
             payload["systemInstruction"] = system_instruction
 
         # Attempt call with specified model, fallback to gemini-1.5-flash if needed
-        models_to_try = [model_name, "gemini-1.5-flash", "gemini-2.0-flash"]
+        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"]
         # Deduplicate while preserving order
         seen = set()
-        models_to_try = [m for m in models_to_try if not (m in seen or seen.add(m))]
+        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"]
 
         last_error = None
         for try_model in models_to_try:
