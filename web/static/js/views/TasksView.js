@@ -276,7 +276,7 @@ const TasksView = {
     } catch (err) {
       AppShell.showToast(`Error: ${err.message}`, "danger");
     }
-  }
+  },
   async submitReminder(e) {
     e.preventDefault();
     const form = e.target;

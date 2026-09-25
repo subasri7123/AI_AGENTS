@@ -6,9 +6,12 @@ const PersonalView = {
     const stage = document.getElementById("view-stage");
     if (!stage) return;
 
-    const finances = state.get("finances") || [];
-    const health = state.get("health") || {};
-    const tasks = state.get("tasks") || [];
+    const rawFinances = state.get("finances");
+    const finances = Array.isArray(rawFinances) ? rawFinances : (rawFinances?.transactions || []);
+    const rawHealth = state.get("health");
+    const health = (rawHealth && typeof rawHealth === "object" && rawHealth.today) ? rawHealth.today : (rawHealth || {});
+    const rawTasks = state.get("tasks");
+    const tasks = Array.isArray(rawTasks) ? rawTasks : (rawTasks?.tasks || []);
     const pendingTasks = tasks.filter(t => t.status !== "done");
 
     // Financial balance calculations

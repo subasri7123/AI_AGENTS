@@ -116,6 +116,7 @@ const SystemView = {
       if (pre) pre.textContent = text;
 
       // Extract metrics
+      if (typeof text !== "string") return;
       const reqMatch = text.match(/omniagent_http_requests_total\{[^}]+\}\s+(\d+)/);
       if (reqMatch) {
         state.set("totalHttpRequests", reqMatch[1]);

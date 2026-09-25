@@ -6,9 +6,12 @@ const EngineeringView = {
     const stage = document.getElementById("view-stage");
     if (!stage) return;
 
-    const projects = state.get("projects") || [];
-    const datasheets = state.get("datasheets") || [];
-    const logs = state.get("workLogs") || [];
+    const rawProjects = state.get("projects");
+    const projects = Array.isArray(rawProjects) ? rawProjects : (rawProjects?.projects || []);
+    const rawDatasheets = state.get("datasheets");
+    const datasheets = Array.isArray(rawDatasheets) ? rawDatasheets : (rawDatasheets?.datasheets || []);
+    const rawLogs = state.get("workLogs");
+    const logs = Array.isArray(rawLogs) ? rawLogs : (rawLogs?.logs || []);
 
     stage.innerHTML = `
       <!-- View Header -->

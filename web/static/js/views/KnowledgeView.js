@@ -6,8 +6,10 @@ const KnowledgeView = {
     const stage = document.getElementById("view-stage");
     if (!stage) return;
 
-    const datasheets = state.get("datasheets") || [];
-    const projects = state.get("projects") || [];
+    const rawDatasheets = state.get("datasheets");
+    const datasheets = Array.isArray(rawDatasheets) ? rawDatasheets : (rawDatasheets?.datasheets || []);
+    const rawProjects = state.get("projects");
+    const projects = Array.isArray(rawProjects) ? rawProjects : (rawProjects?.projects || []);
     const selectedDatasheet = state.get("selectedDatasheet") || datasheets[0] || null;
 
     stage.innerHTML = `

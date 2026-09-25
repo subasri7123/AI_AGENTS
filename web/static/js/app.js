@@ -5,6 +5,7 @@ class Application {
   constructor() {
     this.routes = {
       overview: window.OverviewView,
+      cockpit: window.OverviewView,
       projects: window.ProjectsView,
       engineering: window.EngineeringView,
       knowledge: window.KnowledgeView,
@@ -143,8 +144,29 @@ class Application {
     const currentBreadcrumb = document.getElementById("view-breadcrumb-current");
     if (currentBreadcrumb) currentBreadcrumb.textContent = viewName.toUpperCase();
 
-    // Render View
-    view.render(params);
+    // Render View with Error Boundary
+    try {
+      if (typeof view.render === "function") {
+        view.render(params);
+      } else {
+        throw new Error(`View '${viewName}' does not implement render()`);
+      }
+    } catch (err) {
+      console.error(`Error rendering view '${viewName}':`, err);
+      const stage = document.getElementById("view-stage");
+      if (stage) {
+        stage.innerHTML = `
+          <div class="panel-aero p-6 font-mono text-xs text-[#ff334b] border-[#ff334b]/40">
+            <div class="font-bold text-sm mb-2"><i class="fa-solid fa-triangle-exclamation mr-2"></i> Error Rendering View '${viewName}'</div>
+            <p class="text-[#f4f7fa]">${err.message}</p>
+            <div class="mt-4 flex space-x-3">
+              <button onclick="window.app.refreshData().then(() => window.app.handleHashChange())" class="px-3 py-1.5 rounded bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30">Retry Sync</button>
+              <button onclick="window.location.hash='overview'" class="px-3 py-1.5 rounded bg-[#11161d] text-[#8b98a8] border border-[#1d2630]">Go to Cockpit</button>
+            </div>
+          </div>
+        `;
+      }
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }

@@ -6,7 +6,8 @@ const ProjectsView = {
     const stage = document.getElementById("view-stage");
     if (!stage) return;
 
-    const projects = state.get("projects") || [];
+    const rawProjects = state.get("projects");
+    const projects = Array.isArray(rawProjects) ? rawProjects : (rawProjects?.projects || []);
     const activeId = params.id ? parseInt(params.id) : (projects[0]?.id || null);
     const activeProject = projects.find(p => p.id === activeId) || projects[0];
 
@@ -24,9 +25,11 @@ const ProjectsView = {
       return;
     }
 
-    const allDatasheets = state.get("datasheets") || [];
+    const rawDatasheets = state.get("datasheets");
+    const allDatasheets = Array.isArray(rawDatasheets) ? rawDatasheets : (rawDatasheets?.datasheets || []);
     const projectDatasheets = allDatasheets.filter(d => d.project_name === activeProject.name);
-    const allWorkLogs = state.get("workLogs") || [];
+    const rawLogs = state.get("workLogs");
+    const allWorkLogs = Array.isArray(rawLogs) ? rawLogs : (rawLogs?.logs || []);
     const projectLogs = allWorkLogs.filter(l => !l.project_name || l.project_name === activeProject.name);
 
     stage.innerHTML = `

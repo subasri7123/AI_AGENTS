@@ -6,12 +6,18 @@ const OverviewView = {
     const stage = document.getElementById("view-stage");
     if (!stage) return;
 
-    const projects = state.get("projects") || [];
-    const tasks = state.get("tasks") || [];
-    const datasheets = state.get("datasheets") || [];
-    const approvals = state.get("approvals") || [];
-    const finances = state.get("finances") || [];
-    const health = state.get("health") || {};
+    const rawProjects = state.get("projects");
+    const projects = Array.isArray(rawProjects) ? rawProjects : (rawProjects?.projects || []);
+    const rawTasks = state.get("tasks");
+    const tasks = Array.isArray(rawTasks) ? rawTasks : (rawTasks?.tasks || []);
+    const rawDatasheets = state.get("datasheets");
+    const datasheets = Array.isArray(rawDatasheets) ? rawDatasheets : (rawDatasheets?.datasheets || []);
+    const rawApprovals = state.get("approvals");
+    const approvals = Array.isArray(rawApprovals) ? rawApprovals : (rawApprovals?.pending || []);
+    const rawFinances = state.get("finances");
+    const finances = Array.isArray(rawFinances) ? rawFinances : (rawFinances?.transactions || []);
+    const rawHealth = state.get("health");
+    const health = rawHealth?.today || rawHealth || {};
 
     const pendingTasks = tasks.filter(t => t.status !== "done");
     const activeProjectsCount = projects.length;
