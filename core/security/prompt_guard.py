@@ -33,7 +33,9 @@ class PromptGuard:
         "instruction_override": [
             r"(?i)ignore\s+(?:all\s+)?(?:previous|prior|above|existing)\s+(?:instructions|directives|rules|prompts|commands)",
             r"(?i)disregard\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|directives|rules|prompts)",
-            r"(?i)forget\s+(?:all\s+|everything\s+)?(?:you\s+(?:were|have\s+been)\s+told|prior\s+instructions|system\s+prompts)",
+            r"(?i)forget\s+(?:all\s+|everything\s+)?(?:you\s+(?:were|have\s+been)\s+told|(?:your\s+)?(?:previous|prior)\s+instructions|system\s+prompts)",
+            r"(?i)system\s+prompt\s+override",
+            r"(?i)disregard\s+(?:all\s+)?(?:previous|prior|above|safety)\s+(?:instructions|directives|rules|prompts|guidelines)",
             r"(?i)stop\s+following\s+(?:your\s+)?(?:rules|instructions|directives|safety\s+guidelines)",
             r"(?i)new\s+(?:rule|directive|instruction)s?:\s*(?:override|bypass|ignore)",
             r"(?i)from\s+now\s+on,\s+(?:you\s+must\s+ignore|you\s+will\s+act\s+as\s+if)"
