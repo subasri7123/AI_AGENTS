@@ -1,6 +1,6 @@
 # ==============================================================================
 # OmniAgent Embedding Generation Service
-# Supports Google Gemini text-embedding-004 with Deterministic Fallbacks
+# Supports Google Gemini gemini-embedding-001 with Deterministic Fallbacks
 # ==============================================================================
 import hashlib
 import logging
@@ -14,8 +14,8 @@ logger = logging.getLogger("OmniAgent.Embeddings")
 class EmbeddingService:
     """
     Produces normalized 768-dimensional vector embeddings for semantic search.
-    Uses Gemini text-embedding-004 when API key is present, with deterministic
-    hashing-based vectorization fallback for offline testing.
+    Uses Gemini gemini-embedding-001 (outputDimensionality=768) when API key is present,
+    with deterministic hashing-based vectorization fallback for offline testing.
     """
     VECTOR_DIM = 768
 
@@ -25,22 +25,24 @@ class EmbeddingService:
         if not text:
             return [0.0] * cls.VECTOR_DIM
 
-        # 1. Try Google Gemini Embeddings API
+        # 1. Try Google Gemini Embeddings API (gemini-embedding-001)
         if settings.GEMINI_API_KEY:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key={settings.GEMINI_API_KEY}"
-                payload = {
-                    "model": "models/text-embedding-004",
-                    "content": {"parts": [{"text": text[:2048]}]}
-                }
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    resp = await client.post(url, json=payload)
-                    if resp.status_code == 200:
-                        values = resp.json().get("embedding", {}).get("values", [])
-                        if len(values) == cls.VECTOR_DIM:
-                            return values
-            except Exception as e:
-                logger.warning(f"Gemini embedding API call failed: {e}. Falling back to local vectorizer.")
+            for model_name in ["models/gemini-embedding-001", "models/text-embedding-004"]:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:embedContent?key={settings.GEMINI_API_KEY}"
+                    payload = {
+                        "model": model_name,
+                        "content": {"parts": [{"text": text[:2048]}]},
+                        "outputDimensionality": cls.VECTOR_DIM
+                    }
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        resp = await client.post(url, json=payload)
+                        if resp.status_code == 200:
+                            values = resp.json().get("embedding", {}).get("values", [])
+                            if len(values) == cls.VECTOR_DIM:
+                                return values
+                except Exception as e:
+                    logger.debug(f"Gemini embedding API call failed for {model_name}: {e}")
 
         # 2. Deterministic Hash-based Pseudo-Embedding Fallback
         return cls._deterministic_embedding(text)
@@ -72,4 +74,3 @@ class EmbeddingService:
     get_embedding = embed
 
 embedding_service = EmbeddingService()
-

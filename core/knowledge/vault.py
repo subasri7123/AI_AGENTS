@@ -109,24 +109,35 @@ class KnowledgeVault:
     ) -> List[Dict[str, Any]]:
         """Hybrid search combining pgvector cosine similarity and keyword matching."""
         query_vec = await embedding_service.embed(query)
+        q_terms = [t.lower() for t in query.replace("-", " ").replace("_", " ").split() if len(t) > 2]
 
         results = []
 
         async with AsyncSessionLocal() as session:
             if HAS_PGVECTOR:
-                # Use native pgvector cosine distance
+                # Retrieve candidate pool via vector distance
+                dist_col = KnowledgeChunk.embedding.cosine_distance(query_vec).label("distance")
                 stmt = (
-                    select(KnowledgeChunk, KnowledgeDocument)
+                    select(KnowledgeChunk, KnowledgeDocument, dist_col)
                     .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
                 )
                 if project_name:
                     stmt = stmt.where(KnowledgeDocument.project_name == project_name)
 
-                # Order by vector cosine distance
-                stmt = stmt.order_by(KnowledgeChunk.embedding.cosine_distance(query_vec)).limit(limit)
+                stmt = stmt.order_by("distance").limit(40)
                 rows = (await session.execute(stmt)).all()
 
-                for chunk, doc in rows:
+                scored = []
+                for chunk, doc, dist in rows:
+                    text_blob = f"{chunk.content} {doc.component or ''} {doc.filename or ''}".lower()
+                    kw_hits = sum(1 for term in q_terms if term in text_blob)
+                    # Hybrid score: base cosine similarity (1.0 - dist) + bonus for exact keyword hits
+                    base_similarity = 1.0 - (float(dist) if dist is not None else 1.0)
+                    score = base_similarity + (kw_hits * 2.0)
+                    scored.append((score, chunk, doc))
+
+                scored.sort(key=lambda x: x[0], reverse=True)
+                for _, chunk, doc in scored[:limit]:
                     results.append({
                         "document_id": doc.id,
                         "filename": doc.filename,
@@ -139,7 +150,6 @@ class KnowledgeVault:
                     })
             else:
                 # Keyword fallback for non-pgvector environments
-                q_terms = [t.lower() for t in query.split() if len(t) > 2]
                 stmt = (
                     select(KnowledgeChunk, KnowledgeDocument)
                     .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
@@ -150,7 +160,7 @@ class KnowledgeVault:
                 rows = (await session.execute(stmt.limit(100))).all()
                 scored = []
                 for chunk, doc in rows:
-                    content_lower = chunk.content.lower()
+                    content_lower = f"{chunk.content} {doc.component or ''} {doc.filename or ''}".lower()
                     score = sum(1 for term in q_terms if term in content_lower)
                     if score > 0:
                         scored.append((score, chunk, doc))

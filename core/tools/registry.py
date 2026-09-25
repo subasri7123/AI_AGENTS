@@ -21,6 +21,12 @@ from core.tools.engineering_tools import (
     ProjectTimelineTool,
     UpdateProjectTool
 )
+from core.tools.datasheet_tools import (
+    SearchDatasheetTool,
+    FetchDatasheetTool,
+    DeliverDatasheetTool
+)
+
 
 logger = logging.getLogger("OmniAgent.Tools.Registry")
 
@@ -120,3 +126,7 @@ tool_registry.register(ProjectDetailTool())
 tool_registry.register(LogDecisionTool())
 tool_registry.register(ProjectTimelineTool())
 tool_registry.register(UpdateProjectTool())
+tool_registry.register(SearchDatasheetTool())
+tool_registry.register(FetchDatasheetTool())
+tool_registry.register(DeliverDatasheetTool())
+
