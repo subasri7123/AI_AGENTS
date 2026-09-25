@@ -164,6 +164,17 @@ class NoteCreate(BaseModel):
     category: Optional[str] = "Personal"
     tags: Optional[str] = ""
 
+class MemoryCreate(BaseModel):
+    category: str
+    content: str
+    key: Optional[str] = ""
+    project_name: Optional[str] = ""
+    importance: Optional[int] = 5
+    sensitivity: Optional[str] = "normal"
+
+class MemoryUpdate(BaseModel):
+    content: str
+
 class FinanceCreate(BaseModel):
     type: str
     amount: float
@@ -521,6 +532,63 @@ async def get_briefing():
     if hasattr(agent, "tool_get_daily_briefing"):
         return await agent.tool_get_daily_briefing()
     return {"status": "error", "message": "Personal agent not found"}
+
+# Memory System Endpoints (Phase 4)
+@app.get("/api/memory")
+async def list_memories_endpoint(category: Optional[str] = None, project_name: Optional[str] = None):
+    from core.memory.manager import memory_manager
+    return {"memories": await memory_manager.list_memories(category=category, project_name=project_name)}
+
+@app.post("/api/memory")
+async def create_memory_endpoint(mem: MemoryCreate):
+    from core.memory.manager import memory_manager, MemorySecurityException
+    try:
+        stored = await memory_manager.store(
+            category=mem.category,
+            content=mem.content,
+            key=mem.key or "",
+            project_name=mem.project_name or "",
+            importance=mem.importance or 5,
+            sensitivity=mem.sensitivity or "normal"
+        )
+        return {"status": "success", "memory": stored}
+    except MemorySecurityException as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+@app.get("/api/memory/search")
+async def search_memory_endpoint(q: str, category: Optional[str] = None, project_name: Optional[str] = None):
+    from core.memory.manager import memory_manager
+    results = await memory_manager.semantic_search(query=q, category=category, project_name=project_name)
+    return {"results": results}
+
+@app.get("/api/memory/{memory_id}")
+async def get_memory_endpoint(memory_id: int):
+    from core.memory.manager import memory_manager
+    item = await memory_manager.get_by_id(memory_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    return {"memory": item}
+
+@app.put("/api/memory/{memory_id}")
+async def update_memory_endpoint(memory_id: int, up: MemoryUpdate):
+    from core.memory.manager import memory_manager, MemorySecurityException
+    try:
+        updated = await memory_manager.update(memory_id, up.content)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Memory not found")
+        return {"status": "success", "memory": updated}
+    except MemorySecurityException as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.delete("/api/memory/{memory_id}")
+async def delete_memory_endpoint(memory_id: int):
+    from core.memory.manager import memory_manager
+    ok = await memory_manager.delete(memory_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    return {"status": "success", "deleted_id": memory_id}
 
 @app.get("/api/settings")
 async def get_settings():

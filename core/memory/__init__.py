@@ -1,13 +1,25 @@
 # ==============================================================================
-# OmniAgent Structured Project & System Memory Subsystem
+# OmniAgent Memory Package Initializer
+# Exports both Enterprise Persistent Memory (Phase 4) and Legacy ProjectMemory
 # ==============================================================================
 import uuid
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 
+from core.memory.manager import (
+    MemoryManager,
+    memory_manager,
+    MemoryItem,
+    MemorySecurityException,
+    VALID_CATEGORIES
+)
+from core.memory.embeddings import EmbeddingService, embedding_service
+from core.memory.extractor import MemoryExtractor, memory_extractor
+
 logger = logging.getLogger("OmniAgent.Memory")
 
+# Legacy Compatibility Layer for existing tests & modules
 class MemoryType:
     FACT = "fact"
     DECISION = "decision"
@@ -57,7 +69,6 @@ class ProjectMemory:
         return results
 
     def get_project_context(self, project_name: str) -> str:
-        """Compiles project memory into formatted Markdown context for the LLM."""
         memories = self.search_memories(project_name=project_name)
         if not memories:
             return f"No documented memories for project {project_name}."
@@ -68,3 +79,18 @@ class ProjectMemory:
         return "\n".join(lines)
 
 project_memory = ProjectMemory()
+
+__all__ = [
+    "MemoryManager",
+    "memory_manager",
+    "MemoryItem",
+    "MemorySecurityException",
+    "VALID_CATEGORIES",
+    "EmbeddingService",
+    "embedding_service",
+    "MemoryExtractor",
+    "memory_extractor",
+    "MemoryType",
+    "ProjectMemory",
+    "project_memory",
+]

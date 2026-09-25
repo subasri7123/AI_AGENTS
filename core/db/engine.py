@@ -21,15 +21,15 @@ DATABASE_URL = getattr(
 if DATABASE_URL.startswith("sqlite:"):
     DATABASE_URL = DATABASE_URL.replace("sqlite:", "sqlite+aiosqlite:")
 
+from sqlalchemy.pool import NullPool
+
 class Base(DeclarativeBase):
     pass
 
 engine = create_async_engine(
     DATABASE_URL,
     echo=False,
-    pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20
+    poolclass=NullPool
 )
 
 AsyncSessionLocal = async_sessionmaker(
