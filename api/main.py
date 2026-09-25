@@ -87,6 +87,8 @@ app = FastAPI(
 
 from api.routes.files import router as files_router
 app.include_router(files_router)
+from api.routes.finance_activity import router as finance_activity_router
+app.include_router(finance_activity_router)
 
 app.add_middleware(
     CORSMiddleware,

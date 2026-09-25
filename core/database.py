@@ -381,19 +381,71 @@ class DB:
         return rows
 
     @staticmethod
-    def get_finance_summary() -> Dict[str, Any]:
+    def _get_cutoff_date(period: str):
+        from datetime import timedelta
+        today = datetime.now()
+        if period == "day":
+            return today.strftime('%Y-%m-%d')
+        elif period == "week":
+            return (today - timedelta(days=7)).strftime('%Y-%m-%d')
+        elif period == "month":
+            return (today - timedelta(days=30)).strftime('%Y-%m-%d')
+        elif period == "year":
+            return (today - timedelta(days=365)).strftime('%Y-%m-%d')
+        return None
+
+    @staticmethod
+    def get_finance_summary(period: str = "all") -> Dict[str, Any]:
         conn = get_db_connection()
         c = conn.cursor()
-        c.execute("SELECT SUM(amount) FROM finances WHERE type = 'income'")
+        cutoff = DB._get_cutoff_date(period)
+        
+        income_query = "SELECT SUM(amount) FROM finances WHERE type = 'income'"
+        expense_query = "SELECT SUM(amount) FROM finances WHERE type = 'expense'"
+        params = []
+        if cutoff:
+            income_query += " AND date >= ?"
+            expense_query += " AND date >= ?"
+            params = [cutoff]
+            
+        c.execute(income_query, params)
         total_income = c.fetchone()[0] or 0.0
-        c.execute("SELECT SUM(amount) FROM finances WHERE type = 'expense'")
+        c.execute(expense_query, params)
         total_expense = c.fetchone()[0] or 0.0
         net_savings = total_income - total_expense
         conn.close()
         return {
+            "period": period,
+            "mode": "CALCULATED",
             "total_income": round(total_income, 2),
             "total_expense": round(total_expense, 2),
             "net_savings": round(net_savings, 2)
+        }
+
+    @staticmethod
+    def get_spending_by_category(period: str = "all") -> Dict[str, float]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        cutoff = DB._get_cutoff_date(period)
+        query = "SELECT category, SUM(amount) FROM finances WHERE type = 'expense'"
+        params = []
+        if cutoff:
+            query += " AND date >= ?"
+            params = [cutoff]
+        query += " GROUP BY category ORDER BY SUM(amount) DESC"
+        c.execute(query, params)
+        rows = c.fetchall()
+        conn.close()
+        return {r[0]: round(float(r[1]), 2) for r in rows}
+
+    @staticmethod
+    def get_balance() -> Dict[str, Any]:
+        summary = DB.get_finance_summary(period="all")
+        return {
+            "balance": summary["net_savings"],
+            "total_income": summary["total_income"],
+            "total_expense": summary["total_expense"],
+            "mode": "CALCULATED"
         }
 
     @staticmethod
@@ -717,6 +769,25 @@ class DB:
         conn = get_db_connection()
         c = conn.cursor()
         c.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def get_activities(activity_type: Optional[str] = None, date_str: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        query = "SELECT * FROM activity_logs WHERE 1=1"
+        params = []
+        if activity_type:
+            query += " AND activity_type = ?"
+            params.append(activity_type.lower())
+        if date_str:
+            query += " AND logged_at LIKE ?"
+            params.append(f"{date_str}%")
+        query += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        c.execute(query, params)
         rows = [dict(r) for r in c.fetchall()]
         conn.close()
         return rows

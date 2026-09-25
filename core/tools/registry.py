@@ -136,3 +136,9 @@ tool_registry.register(CheckEmailTool())
 tool_registry.register(SummarizeEmailTool())
 tool_registry.register(DraftReplyTool())
 tool_registry.register(SendEmailTool())
+
+from core.tools.activity_tools import LogFoodTool, LogWorkoutTool, LogHabitTool, QueryActivityTool
+tool_registry.register(LogFoodTool())
+tool_registry.register(LogWorkoutTool())
+tool_registry.register(LogHabitTool())
+tool_registry.register(QueryActivityTool())
