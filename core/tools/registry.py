@@ -4,7 +4,15 @@
 import logging
 from typing import Dict, List, Optional, Any
 from core.tools.base import BaseTool
-from core.tools.personal_tools import CreateTaskTool, RecordFinanceTool, LogHydrationTool
+from core.tools.personal_tools import (
+    CreateTaskTool, 
+    RecordFinanceTool, 
+    LogHydrationTool,
+    CreateReminderTool,
+    QueryFinanceTool,
+    LogActivityTool,
+    GenerateBriefingTool
+)
 from core.tools.engineering_tools import CreateProjectTool, DeleteProjectTool
 
 logger = logging.getLogger("OmniAgent.Tools.Registry")
@@ -37,5 +45,9 @@ tool_registry = ToolRegistry()
 tool_registry.register(CreateTaskTool())
 tool_registry.register(RecordFinanceTool())
 tool_registry.register(LogHydrationTool())
+tool_registry.register(CreateReminderTool())
+tool_registry.register(QueryFinanceTool())
+tool_registry.register(LogActivityTool())
+tool_registry.register(GenerateBriefingTool())
 tool_registry.register(CreateProjectTool())
 tool_registry.register(DeleteProjectTool())

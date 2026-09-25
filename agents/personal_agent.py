@@ -283,6 +283,14 @@ class PersonalAgent(BaseAgent):
         actions_taken = []
         DB.save_chat(agent_id=self.agent_id, sender="user", message=user_message)
 
+        # Check for explicit memory commands (Phase 4 & 5 integration)
+        from core.memory import memory_extractor, memory_manager
+        mem_act = await memory_extractor.process_user_input(user_message, agent_type="personal")
+        if mem_act:
+            reply = mem_act["response"]
+            DB.save_chat(agent_id=self.agent_id, sender="assistant", message=reply)
+            return {"response": reply, "actions_taken": [mem_act], "agent_id": self.agent_id}
+
         parsed = self.parse_natural_intents(user_message)
         if parsed:
             intent = parsed["intent"]
@@ -422,6 +430,12 @@ class PersonalAgent(BaseAgent):
             f"Current time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}. "
             "Be concise, organized, helpful, and supportive. Use markdown formatting with bullet points."
         )
+
+        # Inject relevant persistent long-term memory context (Phase 4 & 5 integration)
+        from core.memory import memory_manager
+        mem_ctx = await memory_manager.get_context_for_agent(agent_type="personal", query=user_message)
+        if mem_ctx:
+            system_prompt += f"\n{mem_ctx}"
 
         history_records = DB.get_chat_history(agent_id=self.agent_id, limit=8)
         history = []

@@ -1,3 +1,7 @@
+# ==============================================================================
+# OmniAgent Personal & Life Operations Tools
+# ==============================================================================
+from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
 from core.tools.base import BaseTool, RiskLevel
@@ -49,3 +53,91 @@ class LogHydrationTool(BaseTool):
     async def execute(self, params: LogHydrationInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         h = DB.add_water(params.amount_ml)
         return {"total_water_ml": h["water_ml"]}
+
+# 4. Create Reminder Tool
+class CreateReminderInput(BaseModel):
+    title: str = Field(description="What to be reminded about")
+    remind_in_minutes: Optional[int] = Field(default=30, description="Minutes from now to trigger the reminder")
+    repeat: Optional[str] = Field(default="none", description="Repeat cadence: 'none', 'daily', 'weekly'")
+
+class CreateReminderTool(BaseTool):
+    name = "create_reminder"
+    description = "Schedule a reliable, persistent reminder alert"
+    risk_level = RiskLevel.LOW_RISK
+    input_model = CreateReminderInput
+
+    async def execute(self, params: CreateReminderInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        trigger_dt = datetime.now() + timedelta(minutes=params.remind_in_minutes or 30)
+        remind_time_iso = trigger_dt.isoformat()
+        reminder = DB.add_reminder(title=params.title, remind_time=remind_time_iso, repeat=params.repeat or "none")
+        return {
+            "reminder_id": reminder["id"],
+            "title": reminder["title"],
+            "remind_time": reminder["remind_time"],
+            "status": "scheduled"
+        }
+
+# 5. Query Finance Tool
+class QueryFinanceInput(BaseModel):
+    period: Optional[str] = Field(default="summary", description="Query scope: 'summary', 'recent'")
+
+class QueryFinanceTool(BaseTool):
+    name = "query_finance"
+    description = "Query recorded financial summary, expenses, income, and balance"
+    risk_level = RiskLevel.READ_ONLY
+    input_model = QueryFinanceInput
+
+    async def execute(self, params: QueryFinanceInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        summary = DB.get_finance_summary()
+        return {
+            "total_income": summary.get("total_income", 0.0),
+            "total_expense": summary.get("total_expense", 0.0),
+            "balance": summary.get("balance", 0.0),
+            "status": "recorded"
+        }
+
+# 6. Log Activity Tool
+class LogActivityInput(BaseModel):
+    activity_type: str = Field(description="Activity type: 'workout', 'food', 'habit', 'focus'")
+    title: str = Field(description="Summary of the activity")
+    amount: Optional[float] = Field(default=0.0, description="Numerical metric e.g. minutes, calories, count")
+    notes: Optional[str] = Field(default="", description="Additional context or observations")
+
+class LogActivityTool(BaseTool):
+    name = "log_activity"
+    description = "Log personal physical activity, habit progress, food, or workout"
+    risk_level = RiskLevel.LOW_RISK
+    input_model = LogActivityInput
+
+    async def execute(self, params: LogActivityInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        log = DB.add_activity(
+            activity_type=params.activity_type,
+            title=params.title,
+            amount=params.amount or 0.0,
+            notes=params.notes or ""
+        )
+        return {"activity_id": log["id"], "type": log["activity_type"], "title": log["title"]}
+
+# 7. Generate Daily Briefing Tool
+class GenerateBriefingInput(BaseModel):
+    include_projects: Optional[bool] = Field(default=True, description="Whether to include active hardware projects")
+
+class GenerateBriefingTool(BaseTool):
+    name = "generate_briefing"
+    description = "Synthesize an executive daily briefing across tasks, reminders, and finances"
+    risk_level = RiskLevel.READ_ONLY
+    input_model = GenerateBriefingInput
+
+    async def execute(self, params: GenerateBriefingInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        tasks = DB.get_tasks(status="pending")
+        reminders = DB.get_reminders(status="active")
+        finances = DB.get_finance_summary()
+        projects = DB.get_work_projects() if params.include_projects else []
+
+        return {
+            "pending_tasks_count": len(tasks),
+            "active_reminders_count": len(reminders),
+            "recorded_balance": finances.get("balance", 0.0),
+            "active_projects_count": len(projects),
+            "projects": [p.get("name") for p in projects[:3]]
+        }
