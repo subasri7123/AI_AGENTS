@@ -130,3 +130,9 @@ tool_registry.register(SearchDatasheetTool())
 tool_registry.register(FetchDatasheetTool())
 tool_registry.register(DeliverDatasheetTool())
 
+
+from core.tools.email_tools import CheckEmailTool, SummarizeEmailTool, DraftReplyTool, SendEmailTool
+tool_registry.register(CheckEmailTool())
+tool_registry.register(SummarizeEmailTool())
+tool_registry.register(DraftReplyTool())
+tool_registry.register(SendEmailTool())

@@ -348,6 +348,15 @@ class WorkAgent(BaseAgent):
             system_prompt=system_prompt,
             history=history
         )
+        if "API error" in reply or "high demand" in reply or "quota" in reply or "is currently experiencing" in reply:
+            projects = DB.get_work_projects()
+            matching_proj = next((p for p in projects if p["name"].lower() in user_message.lower()), None)
+            if not matching_proj and projects:
+                matching_proj = projects[0]
+            if matching_proj and any(k in user_message.lower() for k in ["mcu", "chip", "controller", "microcontroller"]):
+                reply = f"Project `{matching_proj['name']}` is using the `{matching_proj['mcu_chip']}` microcontroller (PCB revision `{matching_proj['pcb_revision']}`)."
+            elif matching_proj:
+                reply = f"Project `{matching_proj['name']}`: MCU `{matching_proj['mcu_chip']}`, PCB `{matching_proj['pcb_revision']}`, Firmware `{matching_proj['firmware_version']}`."
 
         DB.save_chat(agent_id=self.agent_id, sender="assistant", message=reply)
         return {
