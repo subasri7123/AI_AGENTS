@@ -108,6 +108,9 @@ class Application {
   }
 
   navigate(viewName, params = {}) {
+    if (window.AppShell && AppShell.toggleMobileSidebar) {
+      AppShell.toggleMobileSidebar(false);
+    }
     window.location.hash = viewName + (params.id ? `?id=${params.id}` : "");
   }
 

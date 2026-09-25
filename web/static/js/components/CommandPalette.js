@@ -64,6 +64,14 @@ class CommandPalette {
             <span class="flex items-center space-x-2"><i class="fa-solid fa-chart-line w-4"></i><span>System Health & Prometheus Telemetry</span></span>
             <span class="text-[10px] text-[#506072]">Metrics</span>
           </button>
+          <button onclick="router.navigate('files'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+            <span class="flex items-center space-x-2"><i class="fa-solid fa-hard-drive w-4"></i><span>Open Cloud & Local Storage Vault</span></span>
+            <span class="text-[10px] text-[#506072]">Files</span>
+          </button>
+          <button onclick="router.navigate('news'); CommandPalette.close();" class="cmd-item w-full flex items-center justify-between p-2 rounded hover:bg-[#11161d] text-[#8b98a8] hover:text-[#f4f7fa] transition">
+            <span class="flex items-center space-x-2"><i class="fa-solid fa-satellite-dish w-4"></i><span>Open Global Tech & Security Radar</span></span>
+            <span class="text-[10px] text-[#506072]">News</span>
+          </button>
         </div>
 
         <!-- Footer -->

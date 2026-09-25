@@ -9,7 +9,8 @@ class AppShell {
     root.innerHTML = `
       <div class="app-container">
         <!-- Sidebar Navigation -->
-        <aside id="app-sidebar" class="w-64 bg-[#0d1117] border-r border-[#1d2630] flex flex-col justify-between flex-shrink-0 transition-all duration-200 z-30 min-h-screen">
+        <div id="sidebar-backdrop" onclick="AppShell.toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-30 md:hidden"></div>
+        <aside id="app-sidebar" class="fixed md:static inset-y-0 left-0 -translate-x-full md:translate-x-0 w-64 bg-[#0d1117] border-r border-[#1d2630] flex flex-col justify-between flex-shrink-0 transition-transform duration-200 z-40 min-h-screen">
           <div>
             <!-- Brand Header -->
             <div class="h-14 px-4 border-b border-[#1d2630] flex items-center justify-between">
@@ -142,6 +143,7 @@ class AppShell {
           <header class="h-14 border-b border-[#1d2630] bg-[#07090c]/90 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
             <!-- Left: Breadcrumb / View Title -->
             <div class="flex items-center space-x-3">
+              <button onclick="AppShell.toggleMobileSidebar()" class="md:hidden text-[#8b98a8] hover:text-[#00f0ff] p-1.5 rounded transition focus:outline-none" aria-label="Toggle navigation menu"><i class="fa-solid fa-bars text-sm"></i></button>
               <span id="view-breadcrumb-parent" class="text-xs font-mono text-[#506072]">OMNIAGENT</span>
               <span class="text-xs text-[#1d2630]">/</span>
               <span id="view-breadcrumb-current" class="text-xs font-mono font-medium text-[#f4f7fa]">COCKPIT</span>
@@ -203,6 +205,22 @@ class AppShell {
       <!-- Toast Notifications Container -->
       <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
     `;
+  }
+
+
+  static toggleMobileSidebar(force) {
+    const sidebar = document.getElementById("app-sidebar");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (!sidebar) return;
+    const isClosed = sidebar.classList.contains("-translate-x-full");
+    const shouldOpen = force !== undefined ? force : isClosed;
+    if (shouldOpen) {
+      sidebar.classList.remove("-translate-x-full");
+      if (backdrop) backdrop.classList.remove("hidden");
+    } else {
+      sidebar.classList.add("-translate-x-full");
+      if (backdrop) backdrop.classList.add("hidden");
+    }
   }
 
   static showToast(message, type = "info") {
