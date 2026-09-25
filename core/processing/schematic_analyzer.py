@@ -179,6 +179,7 @@ class SchematicAnalyzer:
             f"Analyze schematic sheet (Page {page_num + 1}). "
             f"Project Context: {context or 'Embedded Hardware Design'}. "
             "Identify all active/passive components, power rails, decoupling adequacy, and potential connection errors."
+
         )
 
         response_text = await LLMAdapter.generate_vision_response(
