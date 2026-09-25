@@ -1,3 +1,4 @@
+from zoneinfo import ZoneInfo
 import re
 import json
 import logging
@@ -9,6 +10,27 @@ from core.llm_adapter import LLMAdapter
 from config import settings
 
 logger = logging.getLogger("OmniAgent.PersonalAgent")
+
+def parse_clock_time(time_str: str, ref_dt: datetime, force_tomorrow: bool = False) -> Optional[datetime]:
+    """Parses natural time expressions like '4pm', '4:30 pm', '16:00' into a datetime."""
+    m = re.match(r"^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$", time_str.strip().lower())
+    if not m:
+        return None
+    hours = int(m.group(1))
+    minutes = int(m.group(2) or 0)
+    meridiem = m.group(3)
+    if meridiem:
+        if meridiem == "pm" and hours < 12:
+            hours += 12
+        elif meridiem == "am" and hours == 12:
+            hours = 0
+    target = ref_dt.replace(hour=hours, minute=minutes, second=0, microsecond=0)
+    if force_tomorrow or target <= ref_dt:
+        if not force_tomorrow and (ref_dt - target).total_seconds() > 60:
+            target += timedelta(days=1)
+        elif force_tomorrow:
+            target += timedelta(days=1)
+    return target
 
 class PersonalAgent(BaseAgent):
     def __init__(self):
@@ -255,20 +277,69 @@ class PersonalAgent(BaseAgent):
         if any(w in low for w in ["list tasks", "show tasks", "my tasks", "pending tasks", "what are my tasks"]):
             return {"intent": "list_tasks"}
 
-        # 15. Set Reminder
-        rem_in_match = re.search(r"remind\s+me\s+in\s+(\d+)\s+(minute|min|hour|hr|second|sec)s?\s+(?:to\s+)?(.+)", raw, re.IGNORECASE)
-        if rem_in_match:
-            val = int(rem_in_match.group(1))
-            unit = rem_in_match.group(2).lower()
-            action = rem_in_match.group(3).strip()
-            now = datetime.now()
-            if "sec" in unit:
-                target_time = now + timedelta(seconds=val)
-            elif "hr" in unit or "hour" in unit:
-                target_time = now + timedelta(hours=val)
-            else:
-                target_time = now + timedelta(minutes=val)
-            return {"intent": "set_reminder", "title": action, "time_iso": target_time.isoformat()}
+        # 15. Set Reminder (Multi-pattern natural language & timezone-aware)
+        user_tz_name = getattr(settings, "USER_TIMEZONE", "Asia/Kolkata")
+        try:
+            user_tz = ZoneInfo(user_tz_name)
+        except Exception:
+            user_tz = timezone.utc
+
+        now_user = datetime.now(user_tz)
+
+        # Pattern A: "remind me in 10 minutes to <action>"
+        m_a = re.search(r"remind\s+me\s+in\s+(\d+)\s*(minute|min|hour|hr|second|sec)s?\s+(?:to\s+)?(.+)", raw, re.IGNORECASE)
+        if m_a:
+            val = int(m_a.group(1))
+            unit = m_a.group(2).lower()
+            action = m_a.group(3).strip()
+            delta = timedelta(seconds=val) if "sec" in unit else (timedelta(hours=val) if "hr" in unit or "hour" in unit else timedelta(minutes=val))
+            target_dt = now_user + delta
+            return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
+
+        # Pattern B: "remind me to <action> in 10 minutes"
+        m_b = re.search(r"remind\s+me\s+(?:to\s+)?(.+?)\s+in\s+(\d+)\s*(minute|min|hour|hr|second|sec)s?$", raw, re.IGNORECASE)
+        if m_b:
+            action = m_b.group(1).strip()
+            val = int(m_b.group(2))
+            unit = m_b.group(3).lower()
+            delta = timedelta(seconds=val) if "sec" in unit else (timedelta(hours=val) if "hr" in unit or "hour" in unit else timedelta(minutes=val))
+            target_dt = now_user + delta
+            return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
+
+        # Pattern C: "remind me (tomorrow )?at <time> to <action>"
+        m_c = re.search(r"remind\s+me\s+(?:(tomorrow)\s+)?at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s+(?:to\s+)?(.+)", raw, re.IGNORECASE)
+        if m_c:
+            is_tomorrow = bool(m_c.group(1))
+            time_part = m_c.group(2).strip().lower()
+            action = m_c.group(3).strip()
+            target_dt = parse_clock_time(time_part, now_user, force_tomorrow=is_tomorrow)
+            if target_dt:
+                return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
+
+        # Pattern D: "remind me to <action> (tomorrow )?at <time>"
+        m_d = re.search(r"remind\s+me\s+(?:to\s+)?(.+?)\s+(?:(tomorrow)\s+)?at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)$", raw, re.IGNORECASE)
+        if m_d:
+            action = m_d.group(1).strip()
+            is_tomorrow = bool(m_d.group(2))
+            time_part = m_d.group(3).strip().lower()
+            target_dt = parse_clock_time(time_part, now_user, force_tomorrow=is_tomorrow)
+            if target_dt:
+                return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
+
+        # Pattern E: "set (?:a )?reminder (?:for|to) <action> (?:in|at) <time>"
+        m_e = re.search(r"set\s+(?:a\s+)?reminder\s+(?:for|to)\s+(.+?)\s+(?:in\s+(\d+)\s*(minute|min|hour|hr)s?|at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?))", raw, re.IGNORECASE)
+        if m_e:
+            action = m_e.group(1).strip()
+            if m_e.group(2):
+                val = int(m_e.group(2))
+                unit = m_e.group(3).lower()
+                delta = timedelta(hours=val) if "hr" in unit or "hour" in unit else timedelta(minutes=val)
+                target_dt = now_user + delta
+                return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
+            elif m_e.group(4):
+                target_dt = parse_clock_time(m_e.group(4).strip().lower(), now_user)
+                if target_dt:
+                    return {"intent": "set_reminder", "title": action, "time_iso": target_dt.isoformat()}
 
         # 16. Save Note
         note_match = re.search(r"^(?:save\s+note|note|add\s+note)[:\s]+(.+)$", raw, re.IGNORECASE)

@@ -52,10 +52,24 @@ def init_db():
         remind_time TEXT NOT NULL,
         repeat TEXT DEFAULT 'none',
         is_triggered INTEGER DEFAULT 0,
-        status TEXT DEFAULT 'active',
-        created_at TEXT NOT NULL
+        status TEXT DEFAULT 'CREATED',
+        retry_count INTEGER DEFAULT 0,
+        telegram_message_id TEXT DEFAULT NULL,
+        error_message TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
     )
     ''')
+    for col, col_type in [
+        ('retry_count', 'INTEGER DEFAULT 0'),
+        ('telegram_message_id', 'TEXT DEFAULT NULL'),
+        ('error_message', 'TEXT DEFAULT NULL'),
+        ('updated_at', 'TEXT DEFAULT NULL')
+    ]:
+        try:
+            cursor.execute(f'ALTER TABLE reminders ADD COLUMN {col} {col_type}')
+        except Exception:
+            pass
     
     # 3. Notes
     cursor.execute('''
@@ -261,18 +275,32 @@ class DB:
 
     # --- REMINDERS ---
     @staticmethod
-    def add_reminder(title: str, remind_time: str, repeat: str = 'none') -> Dict[str, Any]:
+    def add_reminder(title: str, remind_time: str, repeat: str = 'none') -> dict:
         now = datetime.now().isoformat()
         conn = get_db_connection()
         c = conn.cursor()
         c.execute(
-            "INSERT INTO reminders (title, remind_time, repeat, is_triggered, status, created_at) VALUES (?, ?, ?, 0, 'active', ?)",
-            (title, remind_time, repeat, now)
+            """INSERT INTO reminders 
+               (title, remind_time, repeat, is_triggered, status, retry_count, created_at, updated_at) 
+               VALUES (?, ?, ?, 0, 'CREATED', 0, ?, ?)""",
+            (title, remind_time, repeat, now, now)
         )
         rem_id = c.lastrowid
         conn.commit()
         conn.close()
-        return {"id": rem_id, "title": title, "remind_time": remind_time, "repeat": repeat, "status": "active"}
+        return {
+            "id": rem_id,
+            "title": title,
+            "remind_time": remind_time,
+            "repeat": repeat,
+            "is_triggered": 0,
+            "status": "CREATED",
+            "retry_count": 0,
+            "telegram_message_id": None,
+            "error_message": None,
+            "created_at": now,
+            "updated_at": now
+        }
 
     @staticmethod
     def get_reminders(status: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -280,8 +308,15 @@ class DB:
         query = "SELECT * FROM reminders"
         params = []
         if status:
-            query += " WHERE status = ?"
-            params.append(status)
+            if status == "active":
+                query += " WHERE (status IN ('CREATED', 'QUEUED', 'RETRYING', 'active') AND is_triggered = 0)"
+            elif status == "completed":
+                query += " WHERE (status IN ('CONFIRMED', 'completed') OR is_triggered = 1)"
+            elif status == "failed":
+                query += " WHERE (status IN ('FAILED', 'DEAD_LETTER'))"
+            else:
+                query += " WHERE status = ?"
+                params.append(status)
         query += " ORDER BY remind_time ASC"
         c = conn.cursor()
         c.execute(query, params)
@@ -290,12 +325,45 @@ class DB:
         return rows
 
     @staticmethod
-    def mark_reminder_triggered(reminder_id: int):
+    def update_reminder_status(
+        reminder_id: int, 
+        status: str, 
+        telegram_message_id: Optional[str] = None, 
+        error_message: Optional[str] = None, 
+        retry_count: Optional[int] = None
+    ) -> bool:
+        now = datetime.now().isoformat()
         conn = get_db_connection()
         c = conn.cursor()
-        c.execute("UPDATE reminders SET is_triggered = 1, status = 'completed' WHERE id = ?", (reminder_id,))
+        fields = ["status = ?", "updated_at = ?"]
+        params = [status, now]
+        if status == "CONFIRMED":
+            fields.append("is_triggered = 1")
+        if telegram_message_id is not None:
+            fields.append("telegram_message_id = ?")
+            params.append(str(telegram_message_id))
+        if error_message is not None:
+            fields.append("error_message = ?")
+            params.append(error_message)
+        if retry_count is not None:
+            fields.append("retry_count = ?")
+            params.append(retry_count)
+        params.append(reminder_id)
+        
+        sql = f"UPDATE reminders SET {', '.join(fields)} WHERE id = ?"
+        c.execute(sql, params)
         conn.commit()
+        ok = c.rowcount > 0
         conn.close()
+        return ok
+
+    @staticmethod
+    def mark_reminder_triggered(reminder_id: int, telegram_message_id: Optional[str] = None):
+        return DB.update_reminder_status(
+            reminder_id=reminder_id, 
+            status="CONFIRMED", 
+            telegram_message_id=telegram_message_id
+        )
 
     @staticmethod
     def delete_reminder(reminder_id: int) -> bool:

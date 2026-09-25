@@ -40,8 +40,12 @@ class Reminder(Base):
     remind_time = Column(String(100), nullable=False, index=True)
     repeat = Column(String(50), default="none")
     is_triggered = Column(Integer, default=0)
-    status = Column(String(50), default="active", index=True)
+    status = Column(String(50), default="CREATED", index=True)
+    retry_count = Column(Integer, default=0)
+    telegram_message_id = Column(String(100), nullable=True)
+    error_message = Column(Text, nullable=True)
     created_at = Column(String(100), default=utc_now_iso)
+    updated_at = Column(String(100), default=utc_now_iso, onupdate=utc_now_iso)
 
 # 3. Notes
 class Note(Base):

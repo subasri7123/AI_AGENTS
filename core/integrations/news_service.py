@@ -201,9 +201,9 @@ class NewsService:
         """List indexed news items from PostgreSQL."""
         async with AsyncSessionLocal() as session:
             stmt = select(NewsItem).order_by(desc(NewsItem.id))
-            if category:
+            if category and isinstance(category, str):
                 stmt = stmt.where(NewsItem.category.ilike(f"%{category}%"))
-            if importance:
+            if importance and isinstance(importance, str):
                 stmt = stmt.where(NewsItem.importance == importance.lower())
             stmt = stmt.limit(limit)
             records = (await session.execute(stmt)).scalars().all()

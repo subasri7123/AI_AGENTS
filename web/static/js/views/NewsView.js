@@ -18,7 +18,12 @@ window.NewsView = {
             <h1 class="text-2xl font-bold tracking-tight text-[#f4f7fa] mt-1">Global Tech & Engineering Radar</h1>
             <p class="text-xs text-[#8b98a8] mt-0.5">Automated surveillance across semiconductor, cybersecurity, AI, and embedded hardware feeds.</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex flex-col sm:flex-row items-end sm:items-center space-y-2 sm:space-y-0 sm:space-x-3">
+            <div id="news-freshness-indicator" class="text-[11px] font-mono flex items-center space-x-2">
+              <span class="text-[#8b98a8]">LAST UPDATED:</span>
+              <span id="news-last-updated-text" class="text-[#f4f7fa] font-semibold">Checking...</span>
+              <span id="news-stale-badge" class="hidden px-2 py-0.5 rounded bg-[#ffb800]/20 text-[#ffb800] border border-[#ffb800]/40 text-[9px] font-bold">STALE</span>
+            </div>
             <button onclick="NewsView.syncFeeds()" id="btn-sync-news" class="px-3.5 py-1.5 rounded bg-[#00f0ff]/10 hover:bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/30 text-xs font-mono transition flex items-center space-x-2">
               <i class="fa-solid fa-arrows-rotate"></i>
               <span>SYNC_RADAR</span>
@@ -90,6 +95,26 @@ window.NewsView = {
     try {
       const res = await API.getNews({ category: this.currentCategory, limit: 30 });
       const items = res.news || [];
+
+      // Update Freshness Telemetry
+      const timeElem = document.getElementById("news-last-updated-text");
+      const staleBadge = document.getElementById("news-stale-badge");
+      if (timeElem && res.last_updated_at) {
+        try {
+          const d = new Date(res.last_updated_at);
+          timeElem.innerText = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString();
+        } catch(e) {
+          timeElem.innerText = res.last_updated_at;
+        }
+      }
+      if (staleBadge) {
+        if (res.is_stale) {
+          staleBadge.classList.remove("hidden");
+          staleBadge.title = "Intelligence feeds have not refreshed in >6 hours. Click SYNC_RADAR to update.";
+        } else {
+          staleBadge.classList.add("hidden");
+        }
+      }
 
       if (!items.length) {
         container.innerHTML = `

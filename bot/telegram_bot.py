@@ -4,6 +4,7 @@
 # ==============================================================================
 import logging
 import asyncio
+from datetime import datetime, timezone
 from typing import Optional, Dict, List, Any
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -72,16 +73,56 @@ class TelegramService:
             lines.append(f"{prefix}: {msg['content']}")
         return "\n".join(lines)
 
-    async def send_notification(self, chat_id: str, text: str):
-        """Sends an unsolicited push notification to the owner."""
-        if self.app and self._running:
-            try:
-                await self.app.bot.send_message(chat_id=chat_id, text=text, parse_mode="Markdown")
-            except Exception:
-                try:
-                    await self.app.bot.send_message(chat_id=chat_id, text=text)
-                except Exception as ex:
-                    logger.error(f"Error sending Telegram notification: {ex}")
+    async def send_notification(self, *args, **kwargs) -> Dict[str, Any]:
+        """Sends an unsolicited push notification with confirmation and flexible parameter signatures."""
+        chat_id = kwargs.get("chat_id")
+        text = kwargs.get("text")
+
+        if len(args) == 1:
+            if text is None:
+                text = str(args[0])
+        elif len(args) >= 2:
+            arg0_str = str(args[0]).strip()
+            arg1_str = str(args[1]).strip()
+            if arg0_str.isdigit() or (arg0_str.startswith("-") and arg0_str[1:].isdigit()):
+                chat_id = arg0_str
+                text = arg1_str
+            else:
+                text = arg0_str
+                chat_id = arg1_str
+
+        if not chat_id:
+            chat_id = str(settings.TELEGRAM_ALLOWED_CHAT_ID or "").strip()
+
+        if not text:
+            raise ValueError("send_notification requires non-empty message text")
+
+        token = settings.TELEGRAM_BOT_TOKEN.strip()
+        if not token:
+            raise RuntimeError("Telegram Bot Token is not configured")
+
+        # Select target bot instance
+        if self.app and self._running and self.app.bot:
+            target_bot = self.app.bot
+        else:
+            from telegram import Bot
+            target_bot = Bot(token=token)
+
+        sent_msg = None
+        try:
+            sent_msg = await target_bot.send_message(chat_id=chat_id, text=text, parse_mode="Markdown")
+        except Exception as md_err:
+            logger.warning(f"Markdown send failed ({md_err}), retrying with plain text")
+            sent_msg = await target_bot.send_message(chat_id=chat_id, text=text)
+
+        msg_id = str(sent_msg.message_id) if sent_msg else "unknown"
+        logger.info(f"Telegram notification delivered successfully: chat_id={chat_id}, message_id={msg_id}")
+        return {
+            "success": True,
+            "message_id": msg_id,
+            "chat_id": str(chat_id),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
 
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id = update.effective_chat.id

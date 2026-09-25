@@ -1,15 +1,37 @@
 # ==============================================================================
 # OmniAgent Durable Scheduler & Reminder Engine
-# Recovers pending jobs across restarts with idempotency & retry safeguards
+# Enterprise Lifecycle: CREATED -> QUEUED -> PROCESSING -> SENT -> CONFIRMED / RETRYING / DEAD_LETTER
 # ==============================================================================
 import logging
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from typing import Optional, Dict, Any
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from core.database import DB
 from config import settings
 from core.redis_client import redis_client
 
 logger = logging.getLogger("OmniAgent.Scheduler")
+
+def parse_iso_to_utc(iso_str: str) -> datetime:
+    """Parses an ISO timestamp string and converts it safely to UTC datetime."""
+    try:
+        clean = iso_str.strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(clean)
+        if dt.tzinfo is None:
+            # Assume user's local timezone if timezone is omitted
+            user_tz_name = getattr(settings, "USER_TIMEZONE", "Asia/Kolkata")
+            try:
+                user_tz = ZoneInfo(user_tz_name)
+            except Exception:
+                user_tz = timezone.utc
+            dt = dt.replace(tzinfo=user_tz).astimezone(timezone.utc)
+        else:
+            dt = dt.astimezone(timezone.utc)
+        return dt
+    except Exception as e:
+        logger.warning(f"Could not parse timestamp '{iso_str}' with timezone: {e}. Defaulting to UTC.")
+        return datetime.now(timezone.utc)
 
 class AgentScheduler:
     def __init__(self):
@@ -56,39 +78,105 @@ class AgentScheduler:
 
     async def check_reminders(self):
         try:
-            now_iso = datetime.now().isoformat()
+            now_utc = datetime.now(timezone.utc)
+            # Retrieve all active / queued / retrying reminders
             active_reminders = DB.get_reminders(status="active")
+            
             for rem in active_reminders:
-                if rem["remind_time"] <= now_iso:
-                    # Idempotency lock check via Redis / memory to prevent duplicate triggers
-                    lock_key = f"lock:reminder:{rem['id']}"
+                remind_dt_utc = parse_iso_to_utc(rem["remind_time"])
+                
+                if remind_dt_utc <= now_utc:
+                    rem_id = rem["id"]
+                    
+                    # 1. Idempotency lock check via Redis / memory to prevent race conditions
+                    lock_key = f"lock:reminder:{rem_id}"
                     already_locked = await redis_client.get(lock_key)
                     if already_locked:
                         continue
-                    await redis_client.set(lock_key, "1", expire_seconds=300)
+                    await redis_client.set(lock_key, "1", expire_seconds=120)
 
-                    logger.info(f"Triggering reminder #{rem['id']}: {rem['title']}")
-                    DB.mark_reminder_triggered(rem["id"])
+                    # 2. State transition: PROCESSING
+                    logger.info(f"Processing reminder #{rem_id}: '{rem['title']}' (scheduled: {rem['remind_time']})")
+                    DB.update_reminder_status(rem_id, status="PROCESSING")
                     
-                    # Log activity
-                    DB.add_activity("reminder_triggered", f"Reminder alert: {rem['title']}", notes=f"Triggered at {now_iso}")
+                    # 3. Format message
+                    user_tz_name = getattr(settings, "USER_TIMEZONE", "Asia/Kolkata")
+                    try:
+                        user_tz = ZoneInfo(user_tz_name)
+                        local_time_str = remind_dt_utc.astimezone(user_tz).strftime("%I:%M %p, %d %b %Y")
+                    except Exception:
+                        local_time_str = rem["remind_time"]
+
+                    msg = (
+                        f"⏰ *Reminder Alert*\n\n"
+                        f"📌 *{rem['title']}*\n\n"
+                        f"_Scheduled for: {local_time_str} ({user_tz_name})_"
+                    )
                     
-                    # Send telegram alert if available
+                    # 4. Dispatch through Telegram Notifier
                     if self.telegram_notifier and settings.TELEGRAM_ALLOWED_CHAT_ID:
-                        msg = f"⏰ *Reminder Alert*\n\n{rem['title']}\n\n_Scheduled for: {rem['remind_time']}_"
                         try:
-                            await self.telegram_notifier(settings.TELEGRAM_ALLOWED_CHAT_ID, msg)
-                        except Exception as e:
-                            logger.error(f"Failed to send Telegram reminder: {e}")
-        except Exception as e:
-            logger.error(f"Error checking reminders: {e}")
+                            # State transition: SENT
+                            DB.update_reminder_status(rem_id, status="SENT")
+                            
+                            res = await self.telegram_notifier(
+                                text=msg, 
+                                chat_id=settings.TELEGRAM_ALLOWED_CHAT_ID
+                            )
+                            
+                            msg_id = None
+                            if isinstance(res, dict):
+                                msg_id = res.get("message_id")
+                            
+                            # State transition: CONFIRMED
+                            DB.mark_reminder_triggered(rem_id, telegram_message_id=msg_id)
+                            DB.add_activity(
+                                "reminder_confirmed", 
+                                f"Reminder delivered: {rem['title']}", 
+                                notes=f"Delivered via Telegram (msg_id: {msg_id})"
+                            )
+                            logger.info(f"✅ Reminder #{rem_id} CONFIRMED delivered to Telegram (msg_id: {msg_id})")
 
+                        except Exception as e:
+                            retry_count = rem.get("retry_count", 0) + 1
+                            logger.error(f"Failed to send Telegram reminder #{rem_id} (attempt {retry_count}): {e}")
+                            
+                            if retry_count < 3:
+                                # State transition: RETRYING
+                                DB.update_reminder_status(
+                                    rem_id, 
+                                    status="RETRYING", 
+                                    error_message=str(e), 
+                                    retry_count=retry_count
+                                )
+                            else:
+                                # State transition: DEAD_LETTER
+                                DB.update_reminder_status(
+                                    rem_id, 
+                                    status="DEAD_LETTER", 
+                                    error_message=f"Max retries exceeded: {e}", 
+                                    retry_count=retry_count
+                                )
+                                DB.add_activity(
+                                    "reminder_dead_letter", 
+                                    f"FAILED REMINDER: {rem['title']}", 
+                                    notes=f"Moved to Dead-Letter queue: {e}"
+                                )
+                                logger.critical(f"🚨 Reminder #{rem_id} transitioned to DEAD_LETTER: {e}")
+                    else:
+                        # No notifier configured; mark completed locally
+                        logger.warning(f"Telegram notifier or chat ID not configured. Marking reminder #{rem_id} as CONFIRMED locally.")
+                        DB.mark_reminder_triggered(rem_id)
+                        DB.add_activity("reminder_triggered", f"Reminder alert: {rem['title']}", notes=f"Local trigger at {now_utc.isoformat()}")
+
+        except Exception as e:
+            logger.error(f"Error checking reminders in AgentScheduler: {e}", exc_info=True)
 
     async def check_news_intelligence(self):
         try:
             from core.integrations.news_service import news_service
             critical = await news_service.check_critical_alerts()
-            if critical and self.telegram_notifier:
+            if critical and self.telegram_notifier and settings.TELEGRAM_ALLOWED_CHAT_ID:
                 for item in critical:
                     msg = (
                         f"🚨 *CRITICAL INTELLIGENCE ALERT*\n\n"
@@ -96,7 +184,10 @@ class AgentScheduler:
                         f"{item['summary']}\n"
                         f"🔗 [Read More]({item['url']})"
                     )
-                    await self.telegram_notifier(msg)
+                    await self.telegram_notifier(
+                        text=msg, 
+                        chat_id=settings.TELEGRAM_ALLOWED_CHAT_ID
+                    )
         except Exception as e:
             logger.warning(f"Error checking news intelligence in scheduler: {e}")
 

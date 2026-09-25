@@ -130,6 +130,110 @@ const TasksView = {
           }).join("")}
         </div>
       </div>
+
+      <!-- DEAD LETTER ALERT BANNER -->
+      ${(() => {
+        const rems = state.get("reminders") || [];
+        const deadLetters = rems.filter(r => r.status === "DEAD_LETTER");
+        if (deadLetters.length === 0) return "";
+        return `
+          <div class="mt-6 p-4 rounded bg-[#ff3366]/10 border border-[#ff3366]/40 flex items-start space-x-3 font-mono text-xs">
+            <i class="fa-solid fa-triangle-exclamation text-lg text-[#ff3366] mt-0.5 animate-pulse"></i>
+            <div class="flex-1">
+              <div class="text-xs font-bold text-[#ff3366] uppercase">Telegram Alert Delivery Failure (Dead-Letter Queue)</div>
+              <div class="text-[#f4f7fa] mt-1">
+                ${deadLetters.map(d => `• <b>${d.title}</b>: ${d.error_message || "Delivery attempts failed."}`).join("<br/>")}
+              </div>
+            </div>
+          </div>
+        `;
+      })()}
+
+      <!-- SCHEDULED REMINDERS & TELEGRAM ALERTS -->
+      <div class="mt-8 font-mono">
+        <div class="flex items-center justify-between pb-3 border-b border-[#1d2630] mb-4">
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="mono-label text-[#00f0ff]">DURABLE SCHEDULER</span>
+              <span class="text-[#1d2630]">/</span>
+              <span class="text-[10px] text-[#506072]">TELEGRAM DISPATCH ENGINE</span>
+            </div>
+            <h2 class="text-base font-bold text-[#f4f7fa] tracking-tight">SCHEDULED REMINDERS</h2>
+          </div>
+          <button onclick="document.getElementById('new-reminder-panel')?.classList.toggle('hidden')" class="px-3 py-1.5 rounded bg-[#00f0ff]/10 hover:bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/30 text-xs font-mono transition flex items-center space-x-1.5">
+            <i class="fa-solid fa-bell text-xs"></i>
+            <span>Schedule Reminder</span>
+          </button>
+        </div>
+
+        <!-- Quick Reminder Input Panel -->
+        <div id="new-reminder-panel" class="hidden panel-aero p-4 mb-4 font-mono text-xs border-[#00f0ff]/40">
+          <form onsubmit="TasksView.submitReminder(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-[10px] text-[#506072] uppercase mb-1">Reminder Title / Alert Text</label>
+              <input name="title" required placeholder="e.g. Inspect ESP32 UART communication" class="w-full bg-[#11161d] border border-[#1d2630] rounded p-2 text-xs text-[#f4f7fa] outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-[#506072] uppercase mb-1">Trigger In (Minutes)</label>
+              <input name="minutes" type="number" min="1" max="10080" value="15" required class="w-full bg-[#11161d] border border-[#1d2630] rounded p-2 text-xs text-[#f4f7fa] outline-none" />
+            </div>
+            <div class="md:col-span-3 flex justify-end space-x-2 pt-2">
+              <button type="button" onclick="document.getElementById('new-reminder-panel').classList.add('hidden')" class="px-3 py-1 rounded bg-[#11161d] border border-[#1d2630] text-[#8b98a8]">Cancel</button>
+              <button type="submit" class="px-4 py-1 rounded bg-[#00f0ff] text-[#07090c] font-bold">Schedule Alert</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Reminders List Table -->
+        <div class="panel-aero overflow-hidden font-mono text-xs">
+          <div class="p-3 bg-[#0d1117] border-b border-[#1d2630] flex items-center justify-between text-[10px] text-[#506072] uppercase">
+            <span>Reminder Description</span>
+            <span>Target Time & Delivery Status</span>
+          </div>
+          <div class="divide-y divide-[#1d2630]/60 max-h-[300px] overflow-y-auto">
+            ${(() => {
+              const rems = state.get("reminders") || [];
+              if (rems.length === 0) {
+                return '<div class="p-6 text-center text-[#506072]">No active reminders scheduled. Add via button above or Telegram.</div>';
+              }
+              return rems.map(r => {
+                let badge = '<span class="px-1.5 py-0.5 rounded bg-[#11161d] text-[#8b98a8] border border-[#1d2630] text-[9px]">SCHEDULED</span>';
+                if (r.status === "CONFIRMED") {
+                  badge = `<span class="px-1.5 py-0.5 rounded bg-[#00e599]/20 text-[#00e599] border border-[#00e599]/40 text-[9px] font-bold">CONFIRMED (Msg #${r.telegram_message_id || 'OK'})</span>`;
+                } else if (r.status === "PROCESSING" || r.status === "SENT") {
+                  badge = '<span class="px-1.5 py-0.5 rounded bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/40 text-[9px] font-bold animate-pulse">DISPATCHING</span>';
+                } else if (r.status === "RETRYING") {
+                  badge = `<span class="px-1.5 py-0.5 rounded bg-[#ffb800]/20 text-[#ffb800] border border-[#ffb800]/40 text-[9px] font-bold">RETRYING (${r.retry_count || 1}/3)</span>`;
+                } else if (r.status === "DEAD_LETTER") {
+                  badge = '<span class="px-1.5 py-0.5 rounded bg-[#ff3366]/20 text-[#ff3366] border border-[#ff3366]/40 text-[9px] font-bold">DEAD_LETTER</span>';
+                }
+
+                let timeDisplay = r.remind_time;
+                try {
+                  const d = new Date(r.remind_time);
+                  timeDisplay = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString();
+                } catch(e) {}
+
+                return `
+                  <div class="p-3 flex items-center justify-between hover:bg-[#11161d]/50 transition">
+                    <div class="flex items-center space-x-3">
+                      <i class="fa-solid fa-bell text-[#00f0ff] text-xs"></i>
+                      <span class="text-[#f4f7fa] font-medium">${r.title}</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                      <span class="text-[11px] text-[#8b98a8]">${timeDisplay}</span>
+                      <div>${badge}</div>
+                      <button onclick="TasksView.deleteReminder(${r.id})" class="text-[#506072] hover:text-[#ff3366] transition p-1">
+                        <i class="fa-solid fa-trash text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join("");
+            })()}
+          </div>
+        </div>
+      </div>
     `;
   },
 
@@ -173,6 +277,40 @@ const TasksView = {
       AppShell.showToast(`Error: ${err.message}`, "danger");
     }
   }
+  async submitReminder(e) {
+    e.preventDefault();
+    const form = e.target;
+    const title = form.title.value.trim();
+    const minutes = parseInt(form.minutes.value) || 15;
+    if (!title) return;
+
+    const triggerDt = new Date(Date.now() + minutes * 60000);
+    try {
+      await API.createReminder({
+        title: title,
+        remind_time: triggerDt.toISOString(),
+        repeat: "none"
+      });
+      form.reset();
+      document.getElementById('new-reminder-panel')?.classList.add('hidden');
+      await window.app?.refreshData();
+      TasksView.render();
+    } catch (err) {
+      alert(`Failed to schedule reminder: ${err.message}`);
+    }
+  },
+
+  async deleteReminder(id) {
+    if (!confirm(`Delete scheduled reminder #${id}?`)) return;
+    try {
+      await API.deleteReminder(id);
+      await window.app?.refreshData();
+      TasksView.render();
+    } catch (err) {
+      alert(`Failed to delete reminder: ${err.message}`);
+    }
+  },
+
 };
 
 window.TasksView = TasksView;

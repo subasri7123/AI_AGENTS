@@ -41,7 +41,7 @@ class Application {
 
   async refreshData() {
     try {
-      const [health, projects, datasheets, workLogs, tasks, finances, healthStats, approvals, events] = await Promise.all([
+      const [health, projects, datasheets, workLogs, tasks, finances, healthStats, approvals, events, remindersData] = await Promise.all([
         API.getHealth().catch(e => ({})),
         API.getProjects().catch(e => []),
         API.getDatasheets().catch(e => []),
@@ -50,7 +50,8 @@ class Application {
         API.getFinances().catch(e => []),
         API.getHealthStats().catch(e => ({})),
         API.getPendingApprovals().catch(e => ({ pending: [] })),
-        API.getEvents(50).catch(e => ({ events: [] }))
+        API.getEvents(50).catch(e => ({ events: [] })),
+        API.getReminders().catch(e => ({ reminders: [] }))
       ]);
 
       state.update({
