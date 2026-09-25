@@ -91,6 +91,12 @@ from api.routes.finance_activity import router as finance_activity_router
 app.include_router(finance_activity_router)
 from api.routes.news import router as news_router
 app.include_router(news_router)
+from api.routes.auth import router as auth_router
+app.include_router(auth_router)
+
+from core.security.middleware import SecurityHeadersMiddleware, RateLimitMiddleware
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
