@@ -371,6 +371,13 @@ class TelegramService:
                 project_name=caption if caption else "Fault_Analyser"
             )
 
+            # If this is a schematic PDF, run deep visual schematic inspection
+            if filename.lower().endswith(".pdf") and ("schematic" in filename.lower() or "schematic" in caption.lower()):
+                await update.message.reply_text("🔬 Detected hardware schematic. Initiating deep visual component & design check...", parse_mode="Markdown")
+                from core.processing.schematic_analyzer import schematic_analyzer
+                sch_analysis = await schematic_analyzer.analyze(str(local_path), project_context=caption or "Fault_Analyser")
+                await update.message.reply_text(sch_analysis.format_report(), parse_mode="Markdown")
+
             status_msg = (
                 f"✅ **Document Ingested into Knowledge Vault:**\n\n"
                 f"• **Filename**: `{res['filename']}`\n"
@@ -380,6 +387,7 @@ class TelegramService:
                 f"💡 You can now query information from this document naturally."
             )
             await update.message.reply_text(status_msg, parse_mode="Markdown")
+
 
         except Exception as e:
             logger.error(f"Error handling Telegram document: {e}", exc_info=True)
