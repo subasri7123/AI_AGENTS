@@ -340,6 +340,51 @@ class TelegramService:
             logger.error(f"Error handling Telegram message: {e}", exc_info=True)
             await update.message.reply_text(f"⚠️ Error executing request: {str(e)[:200]}")
 
+    async def handle_document(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not update.message or not update.message.document:
+            return
+
+        chat_id = update.effective_chat.id
+        user_id = update.effective_user.id if update.effective_user else None
+        if not self.is_authorized(user_id, chat_id):
+            await update.message.reply_text("⛔ Unauthorized access.")
+            return
+
+        doc = update.message.document
+        filename = doc.file_name or "uploaded_document.pdf"
+        caption = (update.message.caption or "").strip()
+
+        await update.message.reply_text(f"📥 Receiving document: `{filename}`. Processing through engineering pipeline...", parse_mode="Markdown")
+
+        try:
+            tg_file = await doc.get_file()
+            from config import BASE_DIR
+            uploads_dir = BASE_DIR / "uploads" / "telegram"
+            uploads_dir.mkdir(parents=True, exist_ok=True)
+            local_path = uploads_dir / filename
+            await tg_file.download_to_drive(custom_path=str(local_path))
+
+            from core.processing.pdf_processor import pdf_processor
+            res = await pdf_processor.process(
+                file_path=str(local_path),
+                user_id=str(user_id),
+                project_name=caption if caption else "Fault_Analyser"
+            )
+
+            status_msg = (
+                f"✅ **Document Ingested into Knowledge Vault:**\n\n"
+                f"• **Filename**: `{res['filename']}`\n"
+                f"• **Pages**: {res['page_count']}\n"
+                f"• **Indexed Chunks**: {res['chunk_count']}\n"
+                f"• **OCR Applied**: {'Yes' if res['ocr_applied'] else 'No (Direct vector text)'}\n\n"
+                f"💡 You can now query information from this document naturally."
+            )
+            await update.message.reply_text(status_msg, parse_mode="Markdown")
+
+        except Exception as e:
+            logger.error(f"Error handling Telegram document: {e}", exc_info=True)
+            await update.message.reply_text(f"⚠️ Document processing failed: {e}")
+
     async def start(self):
         token = settings.TELEGRAM_BOT_TOKEN.strip()
         if not token:
@@ -362,7 +407,9 @@ class TelegramService:
             self.app.add_handler(CommandHandler("status", self.status_command))
             self.app.add_handler(CommandHandler("setkey", self.setkey_command))
             self.app.add_handler(CallbackQueryHandler(self.handle_callback_query))
+            self.app.add_handler(MessageHandler(filters.Document.ALL, self.handle_document))
             self.app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
+
 
             await self.app.initialize()
             await self.app.start()
