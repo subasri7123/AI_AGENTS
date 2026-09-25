@@ -52,6 +52,14 @@ class AppShell {
                     <i class="fa-solid fa-book-bookmark text-xs w-4"></i>
                     <span>Knowledge Vault</span>
                   </button>
+                  <button onclick="router.navigate('files')" data-nav="files" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                    <i class="fa-solid fa-hard-drive text-xs w-4"></i>
+                    <span>Cloud Storage</span>
+                  </button>
+                  <button onclick="router.navigate('news')" data-nav="news" class="nav-btn w-full flex items-center space-x-2.5 px-2.5 py-2 rounded text-[#8b98a8] hover:text-[#f4f7fa] hover:bg-[#11161d] transition">
+                    <i class="fa-solid fa-satellite-dish text-xs w-4"></i>
+                    <span>Global Radar</span>
+                  </button>
                 </div>
               </div>
 

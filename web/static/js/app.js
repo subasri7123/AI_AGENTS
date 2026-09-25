@@ -13,7 +13,9 @@ class Application {
       approvals: window.ApprovalsView,
       personal: window.PersonalView,
       system: window.SystemView,
-      agents: window.AgentsView
+      agents: window.AgentsView,
+      files: window.FilesView,
+      news: window.NewsView
     };
   }
 

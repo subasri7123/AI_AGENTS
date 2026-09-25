@@ -85,7 +85,37 @@ const API = {
   getEvents: (limit = 50) => API.request(`/api/events?limit=${limit}`),
   sendChat: (message, agentId = "auto") => API.request("/api/chat", { method: "POST", body: JSON.stringify({ message, agent_id: agentId }) }),
   getChatHistory: (agentId = "auto") => API.request(`/api/chat/history?agent_id=${encodeURIComponent(agentId)}`),
-  executeReAct: (prompt) => API.request("/api/react", { method: "POST", body: JSON.stringify({ prompt }) })
+  executeReAct: (prompt) => API.request("/api/react", { method: "POST", body: JSON.stringify({ prompt }) }),
+
+  // Storage & Files Subsystem
+  getFiles: (category, project_id) => {
+    let url = "/api/files";
+    const params = [];
+    if (category) params.push("category=" + encodeURIComponent(category));
+    if (project_id) params.push("project_id=" + encodeURIComponent(project_id));
+    if (params.length) url += "?" + params.join("&");
+    return API.request(url);
+  },
+  getFileMetadata: (id) => API.request("/api/files/" + id),
+  deleteFile: (id, confirmLevel3 = false) => API.request("/api/files/" + id + "?confirm_level_3=" + confirmLevel3, { method: "DELETE" }),
+
+  // Global News Radar
+  getNews: (options = {}) => {
+    const category = typeof options === "string" ? options : options.category;
+    const limit = options.limit || 50;
+    let url = "/api/news?limit=" + limit;
+    if (category) url += "&category=" + encodeURIComponent(category);
+    return API.request(url);
+  },
+  getNewsDigest: () => API.request("/api/news/digest"),
+  getCriticalNews: () => API.request("/api/news/critical"),
+  syncNews: () => API.request("/api/news/sync", { method: "POST" }),
+
+  // Finance Summary & Activities
+  getFinanceSummary: (period = "month") => API.request("/api/finance/summary?period=" + encodeURIComponent(period)),
+  getActivities: (limit = 20) => API.request("/api/activities?limit=" + limit),
+  logActivity: (data) => API.request("/api/activities", { method: "POST", body: JSON.stringify(data) }),
+
 };
 
 window.API = API;
