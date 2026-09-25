@@ -69,4 +69,7 @@ class EmbeddingService:
             vec = [round(x / norm, 6) for x in vec]
         return vec
 
+    get_embedding = embed
+
 embedding_service = EmbeddingService()
+

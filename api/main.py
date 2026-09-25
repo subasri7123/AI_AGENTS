@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, File, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, PlainTextResponse, JSONResponse
@@ -658,7 +658,69 @@ async def get_registered_tools():
         ]
     }
 
+# ==============================================================================
+# Phase 8: Knowledge Vault & Engineering RAG Endpoints
+# ==============================================================================
+@app.get("/api/knowledge")
+async def list_knowledge_documents(project_name: Optional[str] = None):
+    from core.knowledge.vault import knowledge_vault
+    docs = await knowledge_vault.list_documents(project_name=project_name)
+    return {"status": "success", "count": len(docs), "documents": docs}
+
+@app.post("/api/knowledge/upload")
+async def upload_knowledge_document(
+    file: UploadFile = File(...),
+    component: str = Form(""),
+    manufacturer: str = Form(""),
+    revision: str = Form("v1.0"),
+    project_name: str = Form("")
+):
+    from core.knowledge.vault import knowledge_vault
+    uploads_dir = BASE_DIR / "uploads" / "datasheets"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = uploads_dir / file.filename
+    with open(dest_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+
+    meta = {
+        "component": component,
+        "manufacturer": manufacturer,
+        "revision": revision,
+        "project_name": project_name
+    }
+    try:
+        res = await knowledge_vault.ingest_document(str(dest_path), metadata=meta)
+        return {"status": "success", "document": res}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/knowledge/search")
+async def search_knowledge(q: str, project_name: Optional[str] = None, limit: int = 5):
+    from core.knowledge.vault import knowledge_vault
+    results = await knowledge_vault.search(query=q, project_name=project_name, limit=limit)
+    return {"status": "success", "query": q, "count": len(results), "results": results}
+
+class AskKnowledgeRequest(BaseModel):
+    query: str
+    project_name: Optional[str] = None
+
+@app.post("/api/knowledge/ask")
+async def ask_knowledge(req: AskKnowledgeRequest):
+    from core.knowledge.vault import knowledge_vault
+    answer = await knowledge_vault.get_answer_with_provenance(query=req.query, project_name=req.project_name)
+    return {"status": "success", "data": answer}
+
+@app.delete("/api/knowledge/{doc_id}")
+async def delete_knowledge_document(doc_id: int):
+    from core.knowledge.vault import knowledge_vault
+    ok = await knowledge_vault.delete_document(doc_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return {"status": "success", "deleted_id": doc_id}
+
 @app.get("/api/settings")
+
 
 async def get_settings():
     return {

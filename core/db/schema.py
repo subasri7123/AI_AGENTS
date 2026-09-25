@@ -8,6 +8,12 @@ from sqlalchemy import (
 )
 from core.db.engine import Base
 
+try:
+    from pgvector.sqlalchemy import Vector
+    HAS_PGVECTOR = True
+except ImportError:
+    HAS_PGVECTOR = False
+
 def utc_now_iso():
     return datetime.now(timezone.utc).isoformat()
 
@@ -263,3 +269,36 @@ class ApprovalRequest(Base):
     requested_at = Column(String(100), default=utc_now_iso)
     resolved_at = Column(String(100), default="")
     resolved_by = Column(String(100), default="")
+
+# 20. Knowledge Documents (Phase 8 - Engineering RAG Vault)
+class KnowledgeDocument(Base):
+    __tablename__ = "knowledge_documents"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    filename = Column(String(255), nullable=False)
+    component = Column(String(100), default="")
+    manufacturer = Column(String(100), default="")
+    revision = Column(String(50), default="")
+    source_url = Column(Text, default="")
+    file_hash = Column(String(64), default="")
+    storage_path = Column(String(500), default="")
+    page_count = Column(Integer, default=1)
+    project_name = Column(String(200), default="", index=True)
+    user_id = Column(String(100), default="default_user", index=True)
+    created_at = Column(String(100), default=utc_now_iso)
+
+# 21. Knowledge Chunks with Vector Embeddings (Phase 8)
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    document_id = Column(Integer, nullable=False, index=True)
+    chunk_index = Column(Integer, default=0)
+    content = Column(Text, nullable=False)
+    page_number = Column(Integer, default=1)
+    section = Column(String(255), default="")
+    if HAS_PGVECTOR:
+        embedding = Column(Vector(768), nullable=True)
+    else:
+        embedding = Column(Text, nullable=True)
+    created_at = Column(String(100), default=utc_now_iso)
