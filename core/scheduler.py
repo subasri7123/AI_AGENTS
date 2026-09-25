@@ -28,6 +28,13 @@ class AgentScheduler:
             id="check_reminders", 
             replace_existing=True
         )
+        self.scheduler.add_job(
+            self.check_news_intelligence, 
+            "interval", 
+            hours=2, 
+            id="check_news_intelligence", 
+            replace_existing=True
+        )
         self.scheduler.start()
         
         # 2. Audit & recover pending reminders from persistent database
@@ -67,5 +74,22 @@ class AgentScheduler:
                             logger.error(f"Failed to send Telegram reminder: {e}")
         except Exception as e:
             logger.error(f"Error checking reminders: {e}")
+
+
+    async def check_news_intelligence(self):
+        try:
+            from core.integrations.news_service import news_service
+            critical = await news_service.check_critical_alerts()
+            if critical and self.telegram_notifier:
+                for item in critical:
+                    msg = (
+                        f"🚨 *CRITICAL INTELLIGENCE ALERT*\n\n"
+                        f"*{item['title']}*\n\n"
+                        f"{item['summary']}\n"
+                        f"🔗 [Read More]({item['url']})"
+                    )
+                    await self.telegram_notifier(msg)
+        except Exception as e:
+            logger.warning(f"Error checking news intelligence in scheduler: {e}")
 
 agent_scheduler = AgentScheduler()
