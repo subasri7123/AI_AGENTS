@@ -179,6 +179,8 @@ class StoredFile(Base):
     storage_path = Column(String(1000), nullable=False)
     project_name = Column(String(200), default="")
     file_hash = Column(String(64), default="")
+    user_id = Column(String(100), default="user")
+    s3_key = Column(String(500), default="")
     created_at = Column(String(100), default=utc_now_iso)
 
 # 14. News Intelligence Items (Phase 17 pre-stage)

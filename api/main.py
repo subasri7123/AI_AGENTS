@@ -85,6 +85,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+from api.routes.files import router as files_router
+app.include_router(files_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
