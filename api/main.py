@@ -719,7 +719,46 @@ async def delete_knowledge_document(doc_id: int):
         raise HTTPException(status_code=404, detail="Document not found")
     return {"status": "success", "deleted_id": doc_id}
 
+# ==============================================================================
+# Phase 11 & 12: Multimodal Schematic & Image Analysis Endpoints
+# ==============================================================================
+@app.post("/api/image/analyze")
+async def analyze_hardware_image(
+    file: UploadFile = File(...),
+    query: str = Form("Analyze this hardware image. Identify components and any defects.")
+):
+    from core.processing.image_processor import image_processor
+    content = await file.read()
+    try:
+        res = await image_processor.process(
+            image_bytes=content,
+            query=query,
+            filename=file.filename
+        )
+        return {"status": "success", "analysis": res.to_dict(), "report": res.format_report()}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/schematic/analyze")
+async def analyze_schematic_endpoint(
+    file: UploadFile = File(...),
+    project_context: str = Form("Fault_Analyser")
+):
+    from core.processing.schematic_analyzer import schematic_analyzer
+    uploads_dir = BASE_DIR / "uploads" / "schematics"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = uploads_dir / file.filename
+    with open(dest_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+    try:
+        res = await schematic_analyzer.analyze(str(dest_path), project_context=project_context)
+        return {"status": "success", "analysis": res.to_dict(), "report": res.format_report()}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 @app.get("/api/settings")
+
 
 
 async def get_settings():

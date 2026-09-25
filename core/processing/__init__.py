@@ -11,6 +11,11 @@ from core.processing.schematic_analyzer import (
     ComparisonResult,
     ENGINEERING_DISCLAIMER
 )
+from core.processing.image_processor import (
+    ImageProcessor,
+    image_processor,
+    ImageAnalysis
+)
 
 __all__ = [
     "FileValidator",
@@ -23,5 +28,8 @@ __all__ = [
     "SchematicAnalysis",
     "PageAnalysis",
     "ComparisonResult",
+    "ImageProcessor",
+    "image_processor",
+    "ImageAnalysis",
     "ENGINEERING_DISCLAIMER"
 ]

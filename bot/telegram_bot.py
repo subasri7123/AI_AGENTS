@@ -393,6 +393,35 @@ class TelegramService:
             logger.error(f"Error handling Telegram document: {e}", exc_info=True)
             await update.message.reply_text(f"⚠️ Document processing failed: {e}")
 
+    async def handle_photo(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not update.message or not update.message.photo:
+            return
+
+        chat_id = update.effective_chat.id
+        user_id = update.effective_user.id if update.effective_user else None
+        if not self.is_authorized(user_id, chat_id):
+            await update.message.reply_text("⛔ Unauthorized access.")
+            return
+
+        caption = (update.message.caption or "").strip()
+        await update.effective_chat.send_action("typing")
+        await update.message.reply_text("🔍 Analyzing hardware image / PCB assembly...", parse_mode="Markdown")
+
+        try:
+            photo = update.message.photo[-1]
+            tg_file = await photo.get_file()
+            img_bytes = await tg_file.download_as_bytearray()
+
+            from core.processing.image_processor import image_processor
+            analysis = await image_processor.process(
+                image_bytes=bytes(img_bytes),
+                query=caption if caption else "Inspect this electronic component or PCB assembly."
+            )
+            await update.message.reply_text(analysis.format_report(), parse_mode="Markdown")
+        except Exception as e:
+            logger.error(f"Error handling Telegram photo: {e}", exc_info=True)
+            await update.message.reply_text(f"⚠️ Image analysis failed: {e}")
+
     async def start(self):
         token = settings.TELEGRAM_BOT_TOKEN.strip()
         if not token:
@@ -415,8 +444,10 @@ class TelegramService:
             self.app.add_handler(CommandHandler("status", self.status_command))
             self.app.add_handler(CommandHandler("setkey", self.setkey_command))
             self.app.add_handler(CallbackQueryHandler(self.handle_callback_query))
+            self.app.add_handler(MessageHandler(filters.PHOTO, self.handle_photo))
             self.app.add_handler(MessageHandler(filters.Document.ALL, self.handle_document))
             self.app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
+
 
 
             await self.app.initialize()
