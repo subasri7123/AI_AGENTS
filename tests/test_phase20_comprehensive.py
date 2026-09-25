@@ -1,3 +1,4 @@
+from config import settings
 import pytest
 import os
 import hashlib
@@ -17,6 +18,8 @@ from core.auth.authorization import Role, PermissionChecker
 from core.security.prompt_guard import prompt_guard
 
 client = TestClient(app)
+
+TEST_PASSWORD = getattr(settings, "ADMIN_PASSWORD", "") or "OmniAgentDevPassword!2026"
 
 @pytest.mark.asyncio
 async def test_e2e_memory_to_agent_flow():
@@ -135,7 +138,7 @@ async def test_e2e_email_hitl_security_gate():
 async def test_e2e_auth_rbac_and_prompt_guard():
     """Verifies complete auth lifecycle: login, access token, RBAC, and prompt injection defense."""
     # 1. Login
-    login_res = await auth_service.login("gowtham", "[REDACTED]")
+    login_res = await auth_service.login("gowtham", TEST_PASSWORD)
     token = login_res["access_token"]
     assert token is not None
 

@@ -1,3 +1,4 @@
+from config import settings
 import pytest
 from datetime import timedelta
 import time
@@ -19,6 +20,8 @@ from core.security.prompt_guard import prompt_guard
 from api.main import app
 
 client = TestClient(app)
+
+TEST_PASSWORD = getattr(settings, "ADMIN_PASSWORD", "") or "OmniAgentDevPassword!2026"
 
 def test_password_hashing():
     pw = "SuperSecretPassword123!"
@@ -50,7 +53,7 @@ def test_jwt_token_lifecycle():
 @pytest.mark.asyncio
 async def test_auth_service_login_and_refresh():
     # Successful login
-    res = await auth_service.login("gowtham", "[REDACTED]")
+    res = await auth_service.login("gowtham", TEST_PASSWORD)
     assert "access_token" in res
     assert "refresh_token" in res
     assert res["user"]["username"] == "gowtham"
@@ -106,7 +109,7 @@ def test_prompt_guard():
 
 def test_auth_api_endpoints():
     # Login via API
-    resp = client.post("/api/auth/login", json={"username": "gowtham", "password": "[REDACTED]"})
+    resp = client.post("/api/auth/login", json={"username": "gowtham", "password": TEST_PASSWORD})
     assert resp.status_code == 200
     data = resp.json()
     assert data["success"] is True

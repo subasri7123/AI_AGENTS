@@ -95,8 +95,8 @@ class AuthService:
         # Default system superuser
         self.default_user = {
             "username": getattr(settings, "ADMIN_USERNAME", "gowtham"),
-            # Pre-hashed default password '[REDACTED]'
-            "password_hash": hash_password(getattr(settings, "ADMIN_PASSWORD", "[REDACTED]")),
+            # Pre-hashed default password 'OmniAgentDevPassword!2026'
+            "password_hash": hash_password(getattr(settings, "ADMIN_PASSWORD", "OmniAgentDevPassword!2026")),
             "role": "admin",
             "full_name": getattr(settings, "USER_NAME", "Gowtham"),
             "email": "gowtham@omniagent.local"

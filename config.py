@@ -34,6 +34,8 @@ class Settings:
     
     # Security & Tokens
     SECRET_KEY: str = os.getenv("SECRET_KEY", "omniagent-master-jwt-secret-key-2026")
+    ADMIN_USERNAME: str = os.getenv("ADMIN_USERNAME", "gowtham")
+    ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "OmniAgentDevPassword!2026")
 
     # LLM Settings
     DEFAULT_LLM_PROVIDER: str = os.getenv("DEFAULT_LLM_PROVIDER", "gemini")
