@@ -6,6 +6,7 @@ import logging
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from core.integrations.news_service import news_service
+from core.database import DB
 
 logger = logging.getLogger("OmniAgent.API.News")
 
@@ -75,7 +76,7 @@ async def get_critical_alerts():
         logger.error(f"Error fetching critical alerts: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/sync")
+@router.post("/fetch")
 async def sync_news_feeds(limit: int = Query(25, le=50)):
     """Trigger an on-demand RSS feed synchronization."""
     try:
@@ -84,3 +85,41 @@ async def sync_news_feeds(limit: int = Query(25, le=50)):
     except Exception as e:
         logger.error(f"Error syncing news: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/health")
+async def get_news_health():
+    feeds = DB.get_all_feed_health()
+    now = datetime.now(timezone.utc)
+    result = []
+    for feed in feeds:
+        last_fetch = feed.get("last_successful_fetch")
+        age_hours = None
+        status = "not_fetched"
+        if last_fetch:
+            try:
+                fetch_dt = datetime.fromisoformat(last_fetch)
+                if fetch_dt.tzinfo is None:
+                    fetch_dt = fetch_dt.replace(tzinfo=timezone.utc)
+                age_hours = (now - fetch_dt).total_seconds() / 3600
+                if age_hours < 3:
+                    status = "live"
+                elif age_hours < 12:
+                    status = "delayed"
+                else:
+                    status = "stale"
+            except:
+                status = "unknown"
+        if feed.get("failure_reason") and not last_fetch:
+            status = "failed"
+        result.append({
+            "source": feed.get("source_name"),
+            "url": feed.get("feed_url"),
+            "category": feed.get("category"),
+            "status": status,
+            "last_successful_fetch": last_fetch,
+            "age_hours": round(age_hours, 1) if age_hours else None,
+            "article_count": feed.get("last_article_count", 0),
+            "failure_reason": feed.get("failure_reason")
+        })
+    return {"feeds": result, "total": len(result), "timestamp": now.isoformat()}

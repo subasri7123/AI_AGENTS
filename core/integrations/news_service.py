@@ -13,16 +13,27 @@ from datetime import datetime, timezone
 from sqlalchemy import select, desc, update as sql_update
 from core.db.engine import AsyncSessionLocal
 from core.db.schema import NewsItem
+from core.database import DB
 from core.llm_adapter import LLMAdapter
 
 logger = logging.getLogger("OmniAgent.News")
 
 DEFAULT_FEEDS = [
+    # Technology & AI
     {"url": "https://feeds.arstechnica.com/arstechnica/index", "source": "Ars Technica", "category": "technology"},
+    {"url": "https://www.technologyreview.com/feed/", "source": "MIT Tech Review", "category": "AI"},
+    {"url": "https://venturebeat.com/feed/", "source": "VentureBeat", "category": "AI"},
+    # Electronics & Engineering
     {"url": "https://hackaday.com/feed/", "source": "Hackaday", "category": "electronics"},
     {"url": "https://www.edn.com/feed/", "source": "EDN Network", "category": "electronics"},
+    {"url": "https://www.electronicsweekly.com/feeds/", "source": "Electronics Weekly", "category": "electronics"},
+    # Cybersecurity
     {"url": "https://krebsonsecurity.com/feed/", "source": "Krebs on Security", "category": "cybersecurity"},
-    {"url": "https://www.technologyreview.com/feed/", "source": "MIT Tech Review", "category": "AI"}
+    {"url": "https://www.schneier.com/blog/atom.xml", "source": "Schneier on Security", "category": "cybersecurity"},
+    {"url": "https://feeds.feedburner.com/TheHackersNews", "source": "The Hacker News", "category": "cybersecurity"},
+    # Science
+    {"url": "https://www.sciencedaily.com/rss/top/science.xml", "source": "Science Daily", "category": "science"},
+    {"url": "https://www.nature.com/nature.rss", "source": "Nature", "category": "science"},
 ]
 
 CRITICAL_KEYWORDS = [
@@ -152,8 +163,37 @@ class NewsService:
                     if resp.status_code == 200:
                         feed_items = self.parse_feed_xml(resp.text, default_source=feed.get("source", "RSS"))
                         parsed_articles.extend(feed_items)
+                        # Record success
+                        DB.upsert_feed_health(
+                            feed_url=feed["url"],
+                            source_name=feed.get("source"),
+                            category=feed.get("category"),
+                            last_successful_fetch=datetime.now(timezone.utc).isoformat(),
+                            last_http_status=200,
+                            last_article_count=len(feed_items),
+                            failure_reason=None,
+                            retry_count=0
+                        )
+                    else:
+                        DB.upsert_feed_health(
+                            feed_url=feed["url"],
+                            source_name=feed.get("source"),
+                            category=feed.get("category"),
+                            last_attempted_fetch=datetime.now(timezone.utc).isoformat(),
+                            last_http_status=resp.status_code,
+                            failure_reason=f"HTTP {resp.status_code}",
+                            retry_count='INCREMENT'
+                        )
                 except Exception as e:
                     logger.debug(f"Feed fetch failed for {feed.get('url')}: {e}")
+                    DB.upsert_feed_health(
+                        feed_url=feed["url"],
+                        source_name=feed.get("source"),
+                        category=feed.get("category"),
+                        last_attempted_fetch=datetime.now(timezone.utc).isoformat(),
+                        failure_reason=str(e),
+                        retry_count='INCREMENT'
+                    )
 
         newly_saved = []
         async with AsyncSessionLocal() as session:
