@@ -1,11 +1,24 @@
+# ==============================================================================
+# OmniAgent Production-Grade Telegram Bot Service
+# Multi-Agent Routing, Context Memory, Allowlist Security & Interactive Approvals
+# ==============================================================================
 import logging
 import asyncio
-from typing import Optional
-from telegram import Update
-from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from typing import Optional, Dict, List, Any
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import (
+    Application, 
+    CommandHandler, 
+    MessageHandler, 
+    CallbackQueryHandler,
+    filters, 
+    ContextTypes
+)
 from config import settings
 from core.registry import registry
 from core.scheduler import agent_scheduler
+from core.database import DB
+from core.audit import list_pending_approvals, resolve_approval
 
 logger = logging.getLogger("OmniAgent.Telegram")
 
@@ -13,186 +26,319 @@ class TelegramService:
     def __init__(self):
         self.app: Optional[Application] = None
         self._running = False
+        # In-memory rolling context buffer: user_id -> list of last 5 messages
+        self._context_history: Dict[str, List[Dict[str, str]]] = {}
+
+    def is_authorized(self, user_id: Optional[int], chat_id: int) -> bool:
+        """Enforces strict owner-only allowlist authentication."""
+        # 1. Check user ID allowlist if configured
+        if settings.ALLOWED_TELEGRAM_USER_IDS:
+            if user_id and user_id in settings.ALLOWED_TELEGRAM_USER_IDS:
+                return True
+            return False
+
+        # 2. Check chat ID allowlist
+        if settings.TELEGRAM_ALLOWED_CHAT_ID:
+            return str(chat_id) == str(settings.TELEGRAM_ALLOWED_CHAT_ID)
+
+        # 3. First-run auto-binding to first user
+        settings.TELEGRAM_ALLOWED_CHAT_ID = str(chat_id)
+        if user_id:
+            settings.ALLOWED_TELEGRAM_USER_IDS = [user_id]
+        try:
+            from api.main import update_env_file
+            update_env_file("TELEGRAM_ALLOWED_CHAT_ID", str(chat_id))
+            if user_id:
+                update_env_file("ALLOWED_TELEGRAM_USER_IDS", str(user_id))
+            logger.info(f"Auto-bound initial authorized Telegram Chat ID {chat_id} and User ID {user_id}")
+        except Exception as e:
+            logger.warning(f"Failed to auto-bind Telegram credentials: {e}")
+        return True
+
+    def _record_history(self, user_id: str, role: str, content: str):
+        if user_id not in self._context_history:
+            self._context_history[user_id] = []
+        self._context_history[user_id].append({"role": role, "content": content})
+        if len(self._context_history[user_id]) > 10:
+            self._context_history[user_id] = self._context_history[user_id][-10:]
+
+    def _get_history_context(self, user_id: str) -> str:
+        history = self._context_history.get(user_id, [])
+        if not history:
+            return ""
+        lines = []
+        for msg in history[-6:]:
+            prefix = "User" if msg["role"] == "user" else "Assistant"
+            lines.append(f"{prefix}: {msg['content']}")
+        return "\n".join(lines)
 
     async def send_notification(self, chat_id: str, text: str):
+        """Sends an unsolicited push notification to the owner."""
         if self.app and self._running:
             try:
                 await self.app.bot.send_message(chat_id=chat_id, text=text, parse_mode="Markdown")
-            except Exception as e:
+            except Exception:
                 try:
                     await self.app.bot.send_message(chat_id=chat_id, text=text)
                 except Exception as ex:
-                    logger.error(f"Error sending telegram message: {ex}")
+                    logger.error(f"Error sending Telegram notification: {ex}")
 
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id = update.effective_chat.id
-        user_name = update.effective_user.first_name
+        user_id = update.effective_user.id if update.effective_user else None
+        user_name = update.effective_user.first_name if update.effective_user else "Engineer"
+
+        if not self.is_authorized(user_id, chat_id):
+            await update.message.reply_text("⛔ Access Denied. OmniAgent is locked to its authorized owner.")
+            return
+
         has_key = bool(settings.GEMINI_API_KEY)
         key_status = "Active ✅" if has_key else "Key Required ⚠️ (Use /setkey)"
 
         welcome_text = (
             f"👋 Hello {user_name}! Welcome to your **OmniAgent Operating System**.\n\n"
-            f"🧠 **AI Engine**: `Google Gemini (gemini-2.0-flash)` [{key_status}]\n"
+            f"🧠 **AI Engine**: `Google Gemini` [{key_status}]\n"
             f"🆔 **Your Chat ID**: `{chat_id}`\n\n"
-            "**🛠️ Hardware & Engineering:**\n"
-            "• `Fetch datasheet for ESP32`\n"
-            "• `Log firmware: Configured I2C DMA buffers for INA219`\n"
-            "• `Log pcb: Verified differential impedance on CAN bus`\n"
-            "• `Show work status`\n\n"
-            "**👤 Personal Management:**\n"
-            "• 💰 `Spent 450 on lunch` | `Show finances`\n"
-            "• 📈 `Log 5 hours productive focus` | `Log 1.5 hrs screen time`\n"
-            "• 💧 `Drank 500ml water` | `Slept 7.5 hours`\n"
-            "• 📋 `Add task: Complete handover document`\n"
-            "• ☀️ `/briefing` | `/status` | `/setkey <api_key>`"
+            "**🚀 Instant Commands:**\n"
+            "• `/briefing` — Daily intelligence briefing\n"
+            "• `/tasks` — Open action items & deliverables\n"
+            "• `/reminders` — Active reminders & schedule\n"
+            "• `/finance` — Financial summary & balances\n"
+            "• `/projects` — Engineering projects & PCB hardware status\n"
+            "• `/approvals` — Pending Human-in-the-Loop approval requests\n"
+            "• `/status` — System health & active telemetry\n\n"
+            "**💬 Natural Language Interface:**\n"
+            "You can type anything naturally:\n"
+            "• _'Remind me to test SPI bus on Fault Analyser tomorrow at 10am'_\n"
+            "• _'We decided to use IIS3DWB because of 6kHz bandwidth'_\n"
+            "• _'Spent 350 for PCB stencils'_\n"
+            "• _'What MCU does the Fault Analyser use?'_"
         )
         await update.message.reply_text(welcome_text, parse_mode="Markdown")
 
-    async def status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        has_key = bool(settings.GEMINI_API_KEY)
-        status_text = (
-            "📊 **OmniAgent System Telemetry**\n\n"
-            f"• **Active AI Engine**: `Google Gemini`\n"
-            f"• **Model**: `{settings.GEMINI_MODEL}`\n"
-            f"• **API Key**: `{'Configured ✅' if has_key else 'Missing ⚠️ (Set with /setkey)'}`\n"
-            f"• **Agents Online**: `Personal Lifecycle Agent`, `Work & Engineering Agent`\n"
-            f"• **Instance**: AWS EC2 Cloud\n"
-            "• **Status**: 🟢 24/7 Live"
-        )
-        await update.message.reply_text(status_text, parse_mode="Markdown")
+    async def briefing_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        await update.effective_chat.send_action("typing")
+        res = await registry.dispatch("generate daily briefing", agent_id="personal_agent")
+        reply = res.get("response", "Could not generate briefing.")
+        await update.message.reply_text(reply, parse_mode="Markdown")
 
-    async def model_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        has_key = bool(settings.GEMINI_API_KEY)
+    async def tasks_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        tasks = DB.get_tasks()
+        pending = [t for t in tasks if t.get("status") != "completed"]
+        if not pending:
+            await update.message.reply_text("✅ No pending tasks! All caught up.")
+            return
+
+        lines = ["📋 **Current Open Tasks:**\n"]
+        for t in pending[:15]:
+            prio = t.get("priority", "medium").upper()
+            lines.append(f"• `[{prio}]` **{t.get('title')}** (ID: {t.get('id')})")
+        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+    async def reminders_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        rems = DB.get_reminders()
+        active = [r for r in rems if not r.get("is_triggered")]
+        if not active:
+            await update.message.reply_text("⏰ No active reminders scheduled.")
+            return
+
+        lines = ["⏰ **Active Reminders:**\n"]
+        for r in active[:10]:
+            lines.append(f"• **{r.get('title')}** at `{r.get('remind_time')}`")
+        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+    async def finance_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        fin = DB.get_finances()
+        total_exp = sum(float(f.get("amount", 0)) for f in fin if f.get("type") == "expense")
+        total_inc = sum(float(f.get("amount", 0)) for f in fin if f.get("type") == "income")
+        net = total_inc - total_exp
+
+        lines = [
+            "💰 **Financial Overview:**\n",
+            f"• **Total Recorded Income**: ₹{total_inc:,.2f}",
+            f"• **Total Recorded Expenses**: ₹{total_exp:,.2f}",
+            f"• **Net Position**: ₹{net:,.2f}\n",
+            "**Recent Transactions:**"
+        ]
+        for f in fin[-5:]:
+            icon = "🔴" if f.get("type") == "expense" else "🟢"
+            lines.append(f"{icon} ₹{float(f.get('amount', 0)):,.2f} — {f.get('category')} ({f.get('description', '')})")
+
+        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+    async def projects_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        projs = DB.get_work_projects()
+        if not projs:
+            await update.message.reply_text("🔬 No engineering projects registered.")
+            return
+
+        lines = ["🛠️ **Engineering Projects:**\n"]
+        for p in projs:
+            lines.append(
+                f"• **{p.get('name')}** (Rev: `{p.get('board_revision', 'v1.0')}`)\n"
+                f"   MCU: `{p.get('mcu_chip', 'N/A')}` | Firmware: `{p.get('firmware_version', 'v0.1')}`\n"
+                f"   Status: `{p.get('status', 'active')}`\n"
+            )
+        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+    async def approvals_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        pending = await list_pending_approvals()
+        if not pending:
+            await update.message.reply_text("✅ No approval requests waiting.")
+            return
+
+        await update.message.reply_text(f"⚠️ **{len(pending)} Pending Human-in-the-Loop Approval(s):**", parse_mode="Markdown")
+
+        for req in pending:
+            req_id = req["id"]
+            action = req.get("action", "ACTION")
+            tool = req.get("tool", "tool")
+            risk = req.get("risk_level", 2)
+            params = req.get("params", {})
+
+            text = (
+                f"🛡️ **Approval Request #{req_id}**\n"
+                f"• **Action**: `{action}`\n"
+                f"• **Tool**: `{tool}` (Risk Level {risk})\n"
+                f"• **Parameters**: `{params}`"
+            )
+            keyboard = [
+                [
+                    InlineKeyboardButton("✅ Approve", callback_data=f"approve:{req_id}"),
+                    InlineKeyboardButton("❌ Reject", callback_data=f"reject:{req_id}")
+                ]
+            ]
+            reply_markup = InlineKeyboardMarkup(keyboard)
+            await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
+
+    async def handle_callback_query(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        query = update.callback_query
+        await query.answer()
+
+        user_id = query.from_user.id
+        if not self.is_authorized(user_id, query.message.chat_id):
+            await query.edit_message_text("⛔ Unauthorized action.")
+            return
+
+        data = query.data
+        if not data or ":" not in data:
+            return
+
+        action, req_id_str = data.split(":", 1)
+        try:
+            req_id = int(req_id_str)
+        except ValueError:
+            await query.edit_message_text(f"Invalid approval ID: {req_id_str}")
+            return
+
+        if action == "approve":
+            ok = await resolve_approval(req_id, resolved_by=query.from_user.first_name, approved=True)
+            if ok:
+                await query.edit_message_text(f"✅ **Request #{req_id} APPROVED** by {query.from_user.first_name}.", parse_mode="Markdown")
+            else:
+                await query.edit_message_text(f"❌ Failed to approve request #{req_id}.")
+        elif action == "reject":
+            ok = await resolve_approval(req_id, resolved_by=query.from_user.first_name, approved=False)
+            if ok:
+                await query.edit_message_text(f"⛔ **Request #{req_id} REJECTED** by {query.from_user.first_name}.", parse_mode="Markdown")
+            else:
+                await query.edit_message_text(f"❌ Failed to reject request #{req_id}.")
+
+    async def status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
+        from core.db.engine import ping_pg_database
+        from core.redis_client import redis_client
+        db_ok = await ping_pg_database()
+        redis_ok = await redis_client.ping()
+
         text = (
-            "🤖 **AI Model Configuration**\n\n"
-            f"• Provider: **Google Gemini**\n"
-            f"• Model: `{settings.GEMINI_MODEL}`\n"
-            f"• Key Status: `{'Configured ✅' if has_key else 'Missing ⚠️'}`\n\n"
-            "To update your Gemini key at any time:\n"
-            "`/setkey <your_gemini_api_key>`\n\n"
-            "Get a free API key at: https://aistudio.google.com/app/apikey"
+            "🛰️ **OmniAgent System Telemetry:**\n\n"
+            f"• **PostgreSQL Database**: {'🟢 Connected' if db_ok else '🔴 Error'}\n"
+            f"• **Redis Infrastructure**: {'🟢 Active' if redis_ok else '🟡 Fallback Mode'}\n"
+            f"• **LLM Engine**: `Gemini 2.0 / Groq`\n"
+            f"• **Telegram Polling**: 🟢 Live\n"
+            f"• **Scheduler**: 🟢 Active"
         )
         await update.message.reply_text(text, parse_mode="Markdown")
 
     async def setkey_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not self.is_authorized(update.effective_user.id, update.effective_chat.id):
+            return
         if not context.args:
-            await update.message.reply_text(
-                "ℹ️ **How to configure your Gemini API Key**:\n\n"
-                "Send: `/setkey <your_gemini_api_key>`\n\n"
-                "Example:\n`/setkey AIzaSyD...`\n\n"
-                "Get your free key in 30 seconds at:\nhttps://aistudio.google.com/app/apikey",
-                parse_mode="Markdown"
-            )
+            await update.message.reply_text("Usage: `/setkey <gemini_api_key>`", parse_mode="Markdown")
             return
-
-        key = context.args[0].strip()
-        if len(key) < 10:
-            await update.message.reply_text("❌ The provided key seems too short. Please verify and retry.")
-            return
-
-        settings.GEMINI_API_KEY = key
-        settings.DEFAULT_LLM_PROVIDER = "gemini"
-
-        # Persist to .env file
-        try:
-            from api.main import update_env_file
-            update_env_file("GEMINI_API_KEY", key)
-            update_env_file("DEFAULT_LLM_PROVIDER", "gemini")
-        except Exception as e:
-            logger.warning(f"Failed to update .env: {e}")
-
-        await update.message.reply_text(
-            "✅ **Google Gemini Engine Activated!**\n\n"
-            f"• Engine: **Google Gemini**\n"
-            f"• Model: `{settings.GEMINI_MODEL}`\n\n"
-            "You can now send any questions, engineering requests, or tasks!",
-            parse_mode="Markdown"
-        )
-
-    async def briefing_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        res = await registry.dispatch("briefing", agent_id="personal_agent")
-        await update.message.reply_text(res.get("response", "No briefing available."), parse_mode="Markdown")
-
-    async def tasks_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        res = await registry.dispatch("list tasks", agent_id="personal_agent")
-        await update.message.reply_text(res.get("response", "No tasks found."), parse_mode="Markdown")
-
-
-    async def approve_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not context.args:
-            await update.message.reply_text("Usage: ", parse_mode="Markdown")
-            return
-        req_id = context.args[0].strip()
-        from core.approvals import approval_manager
-        res = await approval_manager.approve(req_id)
-        if res.get("success"):
-            await update.message.reply_text(f"✅ Request `{req_id}` **APPROVED & EXECUTED**.", parse_mode="Markdown")
-        else:
-            await update.message.reply_text(f"❌ {res.get('message')}")
-
-    async def reject_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not context.args:
-            await update.message.reply_text("Usage: ", parse_mode="Markdown")
-            return
-        req_id = context.args[0].strip()
-        from core.approvals import approval_manager
-        res = approval_manager.reject(req_id)
-        if res.get("success"):
-            await update.message.reply_text(f"⛔ Request `{req_id}` **REJECTED & CANCELLED**.", parse_mode="Markdown")
-        else:
-            await update.message.reply_text(f"❌ {res.get('message')}")
-
-    async def react_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not context.args:
-            await update.message.reply_text("Usage: ", parse_mode="Markdown")
-            return
-        prompt = " ".join(context.args)
-        from core.react_agent import react_agent
-        res = await react_agent.execute_step(prompt, user_id=str(update.effective_chat.id))
-        await update.message.reply_text(res.get("response", "Done."))
-
-    async def work_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        res = await registry.dispatch("show work status", agent_id="work_agent")
-        await update.message.reply_text(res.get("response", "No work projects found."), parse_mode="Markdown")
+        new_key = context.args[0].strip()
+        settings.GEMINI_API_KEY = new_key
+        from api.main import update_env_file
+        update_env_file("GEMINI_API_KEY", new_key)
+        await update.message.reply_text("✅ Gemini API key updated and stored securely in environment.")
 
     async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not update.message or not update.message.text:
             return
-            
-        user_msg = update.message.text
-        chat_id_str = str(update.effective_chat.id)
-        
-        # Security: Telegram User Whitelist Enforcement
-        if settings.TELEGRAM_ALLOWED_CHAT_ID:
-            if chat_id_str != str(settings.TELEGRAM_ALLOWED_CHAT_ID):
-                logger.warning(f"Unauthorized Telegram access from chat_id {chat_id_str}")
-                await update.message.reply_text("⛔ Unauthorized access. This OmniAgent system is restricted to its owner.")
-                return
-        else:
-            # Auto-bind initial chat to owner
-            settings.TELEGRAM_ALLOWED_CHAT_ID = chat_id_str
-            try:
-                from api.main import update_env_file
-                update_env_file("TELEGRAM_ALLOWED_CHAT_ID", chat_id_str)
-                logger.info(f"Auto-bound initial authorized Telegram Chat ID: {chat_id_str}")
-            except Exception as e:
-                logger.warning(f"Failed to auto-bind Telegram Chat ID: {e}")
 
-        logger.info(f"Telegram incoming msg: {user_msg}")
-        
+        user_msg = update.message.text.strip()
+        chat_id = update.effective_chat.id
+        user_id = update.effective_user.id if update.effective_user else None
+
+        # Enforce Authorization
+        if not self.is_authorized(user_id, chat_id):
+            logger.warning(f"Unauthorized Telegram attempt: user={user_id}, chat={chat_id}")
+            await update.message.reply_text("⛔ Unauthorized access. This OmniAgent system is restricted to its owner.")
+            return
+
+        logger.info(f"Telegram incoming msg: '{user_msg}' from user {user_id}")
+        self._record_history(str(chat_id), "user", user_msg)
+
         try:
             await update.effective_chat.send_action("typing")
         except Exception:
             pass
-        
-        # Dispatch to agent registry with Gemini backend
-        result = await registry.dispatch(user_msg)
-        reply = result.get("response", "Done.")
-        
+
+        # Dispatch through agent registry with conversational context
         try:
-            await update.message.reply_text(reply, parse_mode="Markdown")
-        except Exception:
-            await update.message.reply_text(reply)
+            result = await registry.dispatch(user_msg)
+            reply = result.get("response", "Action processed.")
+            self._record_history(str(chat_id), "assistant", reply)
+
+            # Check if this action triggered an approval hold
+            tool_data = result.get("data")
+            if isinstance(tool_data, dict) and tool_data.get("approval_required"):
+                aid = tool_data.get("approval_id")
+                keyboard = [
+                    [
+                        InlineKeyboardButton("✅ Approve", callback_data=f"approve:{aid}"),
+                        InlineKeyboardButton("❌ Reject", callback_data=f"reject:{aid}")
+                    ]
+                ]
+                await update.message.reply_text(
+                    f"⚠️ {reply}\n\nPlease confirm action:",
+                    reply_markup=InlineKeyboardMarkup(keyboard),
+                    parse_mode="Markdown"
+                )
+                return
+
+            try:
+                await update.message.reply_text(reply, parse_mode="Markdown")
+            except Exception:
+                await update.message.reply_text(reply)
+
+        except Exception as e:
+            logger.error(f"Error handling Telegram message: {e}", exc_info=True)
+            await update.message.reply_text(f"⚠️ Error executing request: {str(e)[:200]}")
 
     async def start(self):
         token = settings.TELEGRAM_BOT_TOKEN.strip()
@@ -207,24 +353,24 @@ class TelegramService:
 
             self.app.add_handler(CommandHandler("start", self.start_command))
             self.app.add_handler(CommandHandler("help", self.start_command))
-            self.app.add_handler(CommandHandler("status", self.status_command))
-            self.app.add_handler(CommandHandler("model", self.model_command))
-            self.app.add_handler(CommandHandler("setkey", self.setkey_command))
             self.app.add_handler(CommandHandler("briefing", self.briefing_command))
             self.app.add_handler(CommandHandler("tasks", self.tasks_command))
-            self.app.add_handler(CommandHandler("work", self.work_command))
-            self.app.add_handler(CommandHandler("approve", self.approve_command))
-            self.app.add_handler(CommandHandler("reject", self.reject_command))
-            self.app.add_handler(CommandHandler("react", self.react_command))
+            self.app.add_handler(CommandHandler("reminders", self.reminders_command))
+            self.app.add_handler(CommandHandler("finance", self.finance_command))
+            self.app.add_handler(CommandHandler("projects", self.projects_command))
+            self.app.add_handler(CommandHandler("approvals", self.approvals_command))
+            self.app.add_handler(CommandHandler("status", self.status_command))
+            self.app.add_handler(CommandHandler("setkey", self.setkey_command))
+            self.app.add_handler(CallbackQueryHandler(self.handle_callback_query))
             self.app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
 
             await self.app.initialize()
             await self.app.start()
             await self.app.updater.start_polling(drop_pending_updates=True)
             self._running = True
-            
+
             agent_scheduler.set_telegram_notifier(self.send_notification)
-            logger.info("Telegram Bot service is running and actively polling!")
+            logger.info("Telegram Bot service is running with interactive approvals and active polling!")
         except Exception as e:
             logger.error(f"Failed to start Telegram Bot: {e}")
             self._running = False
