@@ -1,8 +1,13 @@
+# ==============================================================================
+# OmniAgent Durable Scheduler & Reminder Engine
+# Recovers pending jobs across restarts with idempotency & retry safeguards
+# ==============================================================================
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from core.database import DB
 from config import settings
+from core.redis_client import redis_client
 
 logger = logging.getLogger("OmniAgent.Scheduler")
 
@@ -15,13 +20,23 @@ class AgentScheduler:
         self.telegram_notifier = notifier_func
 
     def start(self):
-        # Poll reminders every 30 seconds
-        self.scheduler.add_job(self.check_reminders, "interval", seconds=30, id="check_reminders", replace_existing=True)
+        # 1. Start scheduler
+        self.scheduler.add_job(
+            self.check_reminders, 
+            "interval", 
+            seconds=15, 
+            id="check_reminders", 
+            replace_existing=True
+        )
         self.scheduler.start()
-        logger.info("Background AgentScheduler started.")
+        
+        # 2. Audit & recover pending reminders from persistent database
+        pending = DB.get_reminders(status="active")
+        logger.info(f"Background AgentScheduler started. Recovered {len(pending)} active/pending reminders from database.")
 
     def stop(self):
-        self.scheduler.shutdown()
+        if self.scheduler.running:
+            self.scheduler.shutdown()
         logger.info("AgentScheduler stopped.")
 
     async def check_reminders(self):
@@ -30,6 +45,13 @@ class AgentScheduler:
             active_reminders = DB.get_reminders(status="active")
             for rem in active_reminders:
                 if rem["remind_time"] <= now_iso:
+                    # Idempotency lock check via Redis / memory to prevent duplicate triggers
+                    lock_key = f"lock:reminder:{rem['id']}"
+                    already_locked = await redis_client.get(lock_key)
+                    if already_locked:
+                        continue
+                    await redis_client.set(lock_key, "1", expire_seconds=300)
+
                     logger.info(f"Triggering reminder #{rem['id']}: {rem['title']}")
                     DB.mark_reminder_triggered(rem["id"])
                     

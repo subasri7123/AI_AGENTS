@@ -19,6 +19,22 @@ class Settings:
     USER_NAME: str = os.getenv("USER_NAME", "Gowtham")
     USER_TIMEZONE: str = os.getenv("USER_TIMEZONE", "Asia/Kolkata")
     
+    # Enterprise Infrastructure (PostgreSQL & Redis)
+    DATABASE_URL: str = os.getenv(
+        "DATABASE_URL", 
+        "postgresql+asyncpg://omniagent:omniagent_secure_pass_2026@localhost:5432/omniagent"
+    )
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+    # Cloud Storage & Integrations
+    S3_BUCKET: str = os.getenv("S3_BUCKET", "")
+    S3_REGION: str = os.getenv("S3_REGION", "us-east-1")
+    AWS_ACCESS_KEY_ID: str = os.getenv("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+    
+    # Security & Tokens
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "omniagent-master-jwt-secret-key-2026")
+
     # LLM Settings
     DEFAULT_LLM_PROVIDER: str = os.getenv("DEFAULT_LLM_PROVIDER", "gemini")
     
