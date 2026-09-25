@@ -13,7 +13,14 @@ from core.tools.personal_tools import (
     LogActivityTool,
     GenerateBriefingTool
 )
-from core.tools.engineering_tools import CreateProjectTool, DeleteProjectTool
+from core.tools.engineering_tools import (
+    CreateProjectTool, 
+    DeleteProjectTool,
+    ProjectDetailTool,
+    LogDecisionTool,
+    ProjectTimelineTool,
+    UpdateProjectTool
+)
 
 logger = logging.getLogger("OmniAgent.Tools.Registry")
 
@@ -51,3 +58,7 @@ tool_registry.register(LogActivityTool())
 tool_registry.register(GenerateBriefingTool())
 tool_registry.register(CreateProjectTool())
 tool_registry.register(DeleteProjectTool())
+tool_registry.register(ProjectDetailTool())
+tool_registry.register(LogDecisionTool())
+tool_registry.register(ProjectTimelineTool())
+tool_registry.register(UpdateProjectTool())

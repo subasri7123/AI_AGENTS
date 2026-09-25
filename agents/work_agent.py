@@ -266,6 +266,14 @@ class WorkAgent(BaseAgent):
         actions_taken = []
         DB.save_chat(agent_id=self.agent_id, sender="user", message=user_message)
 
+        # Check for explicit memory command (Phase 6 & 4 integration)
+        from core.memory import memory_extractor, memory_manager
+        mem_act = await memory_extractor.process_user_input(user_message, agent_type="work", project_name="Fault_Analyser")
+        if mem_act:
+            reply = mem_act["response"]
+            DB.save_chat(agent_id=self.agent_id, sender="assistant", message=reply)
+            return {"response": reply, "actions_taken": [mem_act], "agent_id": self.agent_id}
+
         parsed = self.parse_natural_intents(user_message)
         if parsed:
             intent = parsed["intent"]
@@ -320,6 +328,12 @@ class WorkAgent(BaseAgent):
             "- Component Selection & Datasheet Analysis\n"
             "Provide technical, precise, clean code snippets and circuit design guidelines. Use markdown formatting with code blocks and bullet points."
         )
+
+        # Inject relevant persistent engineering & project memory context (Phase 6 & 4 integration)
+        from core.memory import memory_manager
+        mem_ctx = await memory_manager.get_context_for_agent(agent_type="work", query=user_message, project_name="Fault_Analyser")
+        if mem_ctx:
+            system_prompt += f"\n{mem_ctx}"
 
         history_records = DB.get_chat_history(agent_id=self.agent_id, limit=8)
         history = []

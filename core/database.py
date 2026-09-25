@@ -546,6 +546,47 @@ class DB:
         return dict(row) if row else None
 
     @staticmethod
+    def get_work_project_by_name(name: str) -> Optional[Dict[str, Any]]:
+        return DB.get_project_by_name(name)
+
+    @staticmethod
+    def get_work_project_by_id(project_id: int) -> Optional[Dict[str, Any]]:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM work_projects WHERE id = ?", (project_id,))
+        row = c.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    @staticmethod
+    def update_work_project(project_id: int, pcb_revision: Optional[str] = None, firmware_version: Optional[str] = None, status: Optional[str] = None) -> bool:
+        conn = get_db_connection()
+        c = conn.cursor()
+        updates = []
+        params = []
+        if pcb_revision is not None:
+            updates.append("pcb_revision = ?")
+            params.append(pcb_revision)
+        if firmware_version is not None:
+            updates.append("firmware_version = ?")
+            params.append(firmware_version)
+        if status is not None:
+            updates.append("status = ?")
+            params.append(status)
+        if not updates:
+            conn.close()
+            return True
+        updates.append("updated_at = ?")
+        params.append(datetime.now().isoformat())
+        params.append(project_id)
+        sql = f"UPDATE work_projects SET {', '.join(updates)} WHERE id = ?"
+        c.execute(sql, tuple(params))
+        ok = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
+
+    @staticmethod
     def delete_work_project(proj_id: int) -> bool:
         conn = get_db_connection()
         c = conn.cursor()
@@ -587,6 +628,8 @@ class DB:
         rows = [dict(r) for r in c.fetchall()]
         conn.close()
         return rows
+
+    get_work_datasheets = get_datasheets
 
     @staticmethod
     def delete_datasheet(ds_id: int) -> bool:

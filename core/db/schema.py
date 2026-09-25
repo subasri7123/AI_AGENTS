@@ -190,3 +190,42 @@ class NewsItem(Base):
     published_at = Column(String(100), default="")
     notified = Column(Boolean, default=False)
     created_at = Column(String(100), default=utc_now_iso)
+
+# 15. Project Components (Phase 6)
+class ProjectComponent(Base):
+    __tablename__ = "project_components"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_name = Column(String(200), nullable=False, index=True)
+    designator = Column(String(50), nullable=False)
+    component = Column(String(100), nullable=False)
+    value = Column(String(50), default="")
+    package = Column(String(50), default="")
+    manufacturer = Column(String(100), default="")
+    part_number = Column(String(100), default="")
+    notes = Column(Text, default="")
+    created_at = Column(String(100), default=utc_now_iso)
+
+# 16. Project Decisions (Phase 6)
+class ProjectDecision(Base):
+    __tablename__ = "project_decisions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_name = Column(String(200), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, default="")
+    rationale = Column(Text, default="")
+    alternatives = Column(Text, default="")
+    decided_by = Column(String(100), default="Gowtham")
+    created_at = Column(String(100), default=utc_now_iso)
+
+# 17. Project Revisions (Phase 6)
+class ProjectRevision(Base):
+    __tablename__ = "project_revisions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_name = Column(String(200), nullable=False, index=True)
+    revision_type = Column(String(50), default="pcb")
+    version = Column(String(50), nullable=False)
+    changes = Column(Text, default="")
+    created_at = Column(String(100), default=utc_now_iso)
