@@ -1,12 +1,13 @@
 # ==============================================================================
-# OmniAgent Autonomous ReAct (Reasoning + Acting) Agent Engine
+# OmniAgent Autonomous ReAct Execution Engine
+# Safety-Gated Reasoning & Acting with HITL, Resource Limits, and Event Telemetry
 # ==============================================================================
 import re
 import json
 import logging
+import time
 from typing import Dict, Any, List, Optional
-from core.tools.base import RiskLevel
-from core.tools.registry import ToolRegistry, tool_registry
+from core.tools.registry import tool_registry, ToolRegistry
 from core.approvals import approval_manager
 from core.events import event_bus
 from core.llm_adapter import LLMAdapter
@@ -18,13 +19,21 @@ class ReActAgent:
     Autonomous ReAct execution loop providing:
     - Thought -> Action -> Observation cycles
     - Human-In-The-Loop gatekeeping for Level 3 (DESTRUCTIVE) tools
+    - Resource Limits (max_iterations, max_runtime_seconds, max_tool_calls)
     - Event bus domain event emission on tool invocation
-    - Iteration safeguards (max 5 loops)
-    - Multi-provider fallback support
+    - Multi-provider fallback support via AgentRegistry
     """
-    def __init__(self, registry: Optional[ToolRegistry] = None, max_iterations: int = 5):
+    def __init__(
+        self, 
+        registry: Optional[ToolRegistry] = None, 
+        max_iterations: int = 5,
+        max_runtime_seconds: float = 60.0,
+        max_tool_calls: int = 10
+    ):
         self.registry = registry or tool_registry
         self.max_iterations = max_iterations
+        self.max_runtime_seconds = max_runtime_seconds
+        self.max_tool_calls = max_tool_calls
 
     async def execute_step(
         self,
@@ -35,8 +44,31 @@ class ReActAgent:
         trace = []
         iteration = 0
         current_prompt = prompt
+        start_time = time.monotonic()
+        tool_call_count = 0
 
         while iteration < self.max_iterations:
+            elapsed = time.monotonic() - start_time
+            if elapsed > self.max_runtime_seconds:
+                logger.warning(f"ReAct agent stopped: exceeded max runtime {self.max_runtime_seconds}s")
+                return {
+                    "response": f"⏱️ Execution stopped: exceeded maximum safety runtime limit ({self.max_runtime_seconds}s).",
+                    "iterations": iteration,
+                    "trace": trace,
+                    "actions_taken": [t.get("decision", {}).get("tool_name") for t in trace if t.get("decision", {}).get("type") == "tool_call"],
+                    "aborted_reason": "timeout"
+                }
+
+            if tool_call_count >= self.max_tool_calls:
+                logger.warning(f"ReAct agent stopped: exceeded max tool calls ({self.max_tool_calls})")
+                return {
+                    "response": f"🛑 Execution stopped: exceeded maximum safety tool invocations ({self.max_tool_calls}).",
+                    "iterations": iteration,
+                    "trace": trace,
+                    "actions_taken": [t.get("decision", {}).get("tool_name") for t in trace if t.get("decision", {}).get("type") == "tool_call"],
+                    "aborted_reason": "max_tool_calls"
+                }
+
             iteration += 1
             logger.info(f"ReAct loop iteration {iteration}/{self.max_iterations}")
 
@@ -50,11 +82,12 @@ class ReActAgent:
                     "response": decision.get("content", ""),
                     "iterations": iteration,
                     "trace": trace,
-                    "actions_taken": [t["decision"].get("tool_name") for t in trace if t["decision"].get("type") == "tool_call"]
+                    "actions_taken": [t.get("decision", {}).get("tool_name") for t in trace if t.get("decision", {}).get("type") == "tool_call"]
                 }
 
             # 2. Tool Invocation Step
             if decision.get("type") == "tool_call":
+                tool_call_count += 1
                 tool_name = decision.get("tool_name")
                 tool_params = decision.get("params", {})
                 tool = self.registry.get(tool_name)
@@ -106,7 +139,6 @@ class ReActAgent:
                 obs = f"Success: {tool_result.data}" if tool_result.success else f"Failed: {tool_result.error}"
                 trace.append({"observation": obs})
 
-                # Format human response directly if operation completed cleanly
                 if tool_result.success:
                     return {
                         "response": f"✅ Completed `{tool.name}` successfully.\n{json.dumps(tool_result.data, indent=2)}",
@@ -117,7 +149,6 @@ class ReActAgent:
                 else:
                     current_prompt += f"\nObservation: {obs}"
 
-        # Loop limit reached
         return {
             "response": "ReAct agent reached maximum iterations before completing the task.",
             "iterations": iteration,
@@ -126,9 +157,6 @@ class ReActAgent:
         }
 
     async def _decide_next_step(self, prompt: str, trace: List[Dict[str, Any]], context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """
-        Extracts tool calling decisions deterministically or via LLM prompt synthesis.
-        """
         low = prompt.lower()
 
         # Destructive project delete intent check
@@ -185,7 +213,6 @@ class ReActAgent:
                 "thought": "User recorded an expense"
             }
 
-        # Intelligent conversational & domain routing via multi-agent cluster (Gemini)
         from core.registry import registry
         agent_res = await registry.dispatch(prompt, context=context)
         content = agent_res.get("response", "")

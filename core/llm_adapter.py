@@ -1,18 +1,24 @@
+# ==============================================================================
+# OmniAgent Resilient Multi-Provider LLM Adapter
+# Supports Google Gemini, Groq, OpenRouter, and Ollama with Retries & Latency Telemetry
+# ==============================================================================
 import os
 import json
 import logging
+import time
 import httpx
 from typing import List, Dict, Any, Optional
 from config import settings
+from core.retry import retry
+from core.logging_config import get_logger
 
-logger = logging.getLogger("OmniAgent.LLM")
+logger = get_logger("OmniAgent.LLM")
 
 class LLMAdapter:
+    DEFAULT_TIMEOUT = 30.0
+
     @staticmethod
-    async def call_gemini(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
-        model_name = model or "gemini-3.6-flash"
-        
-        # Build contents array following Gemini REST API schema
+    async def call_gemini(messages: List[Dict[str, str]], api_key: str, model: str, timeout: float = DEFAULT_TIMEOUT) -> str:
         contents = []
         system_instruction = None
         for m in messages:
@@ -29,39 +35,55 @@ class LLMAdapter:
         if system_instruction:
             payload["systemInstruction"] = system_instruction
 
-        # Attempt call with specified model, fallback to gemini-1.5-flash if needed
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"]
+        # Cascade through available Gemini models
+        models_to_try = [model, "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"]
         # Deduplicate while preserving order
-        seen = set()
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"]
+        unique_models = []
+        for m in models_to_try:
+            if m and m not in unique_models:
+                unique_models.append(m)
 
         last_error = None
-        for try_model in models_to_try:
+        for try_model in unique_models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{try_model}:generateContent?key={api_key}"
+            start_t = time.perf_counter()
             try:
-                async with httpx.AsyncClient(timeout=60.0) as client:
+                async with httpx.AsyncClient(timeout=timeout) as client:
                     resp = await client.post(url, json=payload)
+                    duration_ms = (time.perf_counter() - start_t) * 1000
+
                     if resp.status_code == 200:
                         data = resp.json()
                         candidates = data.get("candidates", [])
                         if candidates and "content" in candidates[0]:
                             parts = candidates[0]["content"].get("parts", [])
                             if parts:
-                                return parts[0].get("text", "")
+                                text = parts[0].get("text", "")
+                                est_tokens = int(len(text.split()) * 1.33)
+                                logger.info(f"Gemini {try_model} succeeded in {duration_ms:.1f}ms (~{est_tokens} tokens)")
+                                return text
                         return "Received empty response from Gemini."
                     
                     err_json = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
                     err_msg = err_json.get("error", {}).get("message", f"HTTP {resp.status_code}")
                     last_error = err_msg
-                    logger.warning(f"Gemini call to {try_model} returned {resp.status_code}: {err_msg}")
+                    logger.warning(f"Gemini {try_model} returned {resp.status_code} in {duration_ms:.1f}ms: {err_msg}")
+                    
+                    # If quota / rate limit (429), try fallback model
+                    if resp.status_code == 429:
+                        continue
+
+            except httpx.TimeoutException:
+                last_error = f"Gemini call timed out after {timeout}s"
+                logger.warning(f"Gemini {try_model} timed out after {timeout}s")
             except Exception as e:
                 last_error = str(e)
-                logger.warning(f"Gemini connection error for {try_model}: {e}")
+                logger.warning(f"Gemini {try_model} connection error: {e}")
 
-        return f"Gemini API returned error: {last_error}. Please verify your API key using /setkey <key>."
+        return f"Gemini API error: {last_error}. Please verify your API key using /setkey <key>."
 
     @staticmethod
-    async def call_groq(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
+    async def call_groq(messages: List[Dict[str, str]], api_key: str, model: str, timeout: float = DEFAULT_TIMEOUT) -> str:
         url = "https://api.groq.com/openai/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -73,14 +95,18 @@ class LLMAdapter:
             "temperature": 0.6,
             "max_tokens": 1024
         }
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        start_t = time.perf_counter()
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
+            duration_ms = (time.perf_counter() - start_t) * 1000
             data = resp.json()
-            return data["choices"][0]["message"]["content"]
+            text = data["choices"][0]["message"]["content"]
+            logger.info(f"Groq {payload['model']} succeeded in {duration_ms:.1f}ms")
+            return text
 
     @staticmethod
-    async def call_openrouter(messages: List[Dict[str, str]], api_key: str, model: str) -> str:
+    async def call_openrouter(messages: List[Dict[str, str]], api_key: str, model: str, timeout: float = DEFAULT_TIMEOUT) -> str:
         url = "https://openrouter.ai/api/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -90,25 +116,33 @@ class LLMAdapter:
             "model": model or "meta-llama/llama-3.2-3b-instruct:free",
             "messages": messages
         }
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        start_t = time.perf_counter()
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
+            duration_ms = (time.perf_counter() - start_t) * 1000
             data = resp.json()
-            return data["choices"][0]["message"]["content"]
+            text = data["choices"][0]["message"]["content"]
+            logger.info(f"OpenRouter succeeded in {duration_ms:.1f}ms")
+            return text
 
     @staticmethod
-    async def call_ollama(messages: List[Dict[str, str]], base_url: str, model: str) -> str:
+    async def call_ollama(messages: List[Dict[str, str]], base_url: str, model: str, timeout: float = DEFAULT_TIMEOUT) -> str:
         url = f"{base_url.rstrip('/')}/api/chat"
         payload = {
             "model": model or "qwen2.5:1.5b",
             "messages": messages,
             "stream": False
         }
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        start_t = time.perf_counter()
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
+            duration_ms = (time.perf_counter() - start_t) * 1000
             data = resp.json()
-            return data.get("message", {}).get("content", "")
+            text = data.get("message", {}).get("content", "")
+            logger.info(f"Ollama succeeded in {duration_ms:.1f}ms")
+            return text
 
     @classmethod
     async def generate_response(
@@ -122,12 +156,11 @@ class LLMAdapter:
         
         messages = [{"role": "system", "content": system_prompt}]
         if history:
-            for h in history[-8:]:  # keep last 8 turns for context
+            for h in history[-8:]:
                 messages.append({"role": h["role"], "content": h["content"]})
         messages.append({"role": "user", "content": prompt})
 
         try:
-            # 1. Google Gemini (Primary Default)
             if provider == "gemini":
                 if settings.GEMINI_API_KEY:
                     return await cls.call_gemini(messages, settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
@@ -141,22 +174,18 @@ class LLMAdapter:
                         "Get a free API key at: https://aistudio.google.com/app/apikey"
                     )
 
-            # 2. Groq Cloud
             if provider == "groq" and settings.GROQ_API_KEY:
                 return await cls.call_groq(messages, settings.GROQ_API_KEY, settings.GROQ_MODEL)
 
-            # 3. OpenRouter
             if provider == "openrouter" and settings.OPENROUTER_API_KEY:
                 return await cls.call_openrouter(messages, settings.OPENROUTER_API_KEY, settings.OPENROUTER_MODEL)
 
-            # 4. Local Ollama
             if provider == "ollama":
                 return await cls.call_ollama(messages, settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL)
 
         except Exception as e:
             logger.warning(f"Error calling {provider} LLM provider: {e}. Falling back to rule-based engine.")
 
-        # Autonomous local rule engine
         return cls._fallback_response(prompt)
 
     @staticmethod

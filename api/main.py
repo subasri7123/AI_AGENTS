@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, JSONResponse
 import uuid
 import time
 from fastapi import Request
@@ -21,12 +21,10 @@ from agents.personal_agent import PersonalAgent
 from agents.work_agent import WorkAgent
 from bot.telegram_bot import telegram_service
 from core.observability import metrics_collector
+from core.logging_config import configure_logging, correlation_id_ctx, get_logger
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-)
-logger = logging.getLogger("OmniAgent.API")
+configure_logging(level=logging.INFO)
+logger = get_logger("OmniAgent.API")
 
 def update_env_file(key: str, value: str):
     env_path = BASE_DIR / ".env"
@@ -98,13 +96,46 @@ app.add_middleware(
 @app.middleware("http")
 async def telemetry_middleware(request: Request, call_next):
     correlation_id = request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
+    token = correlation_id_ctx.set(correlation_id)
+    request.state.correlation_id = correlation_id
     start_time = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        correlation_id_ctx.reset(token)
     duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
     response.headers["X-Correlation-ID"] = correlation_id
     response.headers["X-Process-Time"] = f"{duration_ms}ms"
     metrics_collector.record_request(request.method, request.url.path, response.status_code, duration_ms)
     return response
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    correlation_id = getattr(request.state, "correlation_id", correlation_id_ctx.get() or str(uuid.uuid4()))
+    logger.error(f"Unhandled system error [cid:{correlation_id}]: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        headers={"X-Correlation-ID": correlation_id},
+        content={
+            "error": "InternalServerError",
+            "message": "An unexpected system error occurred. Please reference the correlation ID.",
+            "correlation_id": correlation_id
+        }
+    )
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    correlation_id = getattr(request.state, "correlation_id", correlation_id_ctx.get() or str(uuid.uuid4()))
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers={"X-Correlation-ID": correlation_id},
+        content={
+            "error": exc.detail if isinstance(exc.detail, str) else "HttpError",
+            "message": exc.detail if isinstance(exc.detail, str) else str(exc.detail),
+            "correlation_id": correlation_id
+        }
+    )
+
 
 
 # Pydantic Models
