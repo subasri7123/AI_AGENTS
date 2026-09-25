@@ -35,6 +35,14 @@ class AgentScheduler:
             id="check_news_intelligence", 
             replace_existing=True
         )
+        self.scheduler.add_job(
+            self.execute_system_backup,
+            "cron",
+            hour=3,
+            minute=0,
+            id="automated_system_backup",
+            replace_existing=True
+        )
         self.scheduler.start()
         
         # 2. Audit & recover pending reminders from persistent database
@@ -91,5 +99,13 @@ class AgentScheduler:
                     await self.telegram_notifier(msg)
         except Exception as e:
             logger.warning(f"Error checking news intelligence in scheduler: {e}")
+
+    async def execute_system_backup(self):
+        try:
+            from scripts.backup_system import run_backup
+            manifest = run_backup()
+            logger.info(f"Automated daily backup created: {manifest.get('archive_filename')}")
+        except Exception as e:
+            logger.error(f"Automated backup job failed: {e}")
 
 agent_scheduler = AgentScheduler()
