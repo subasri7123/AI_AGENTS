@@ -94,7 +94,7 @@ class AICommandBar {
     icon.className = "fa-solid fa-circle-notch fa-spin text-xs text-[#00f0ff]";
 
     try {
-      const res = await API.executeReAct(prompt);
+      const res = await API.sendChat(prompt);
       icon.className = "fa-solid fa-wand-magic-sparkles text-xs";
 
       let actionsHtml = "";

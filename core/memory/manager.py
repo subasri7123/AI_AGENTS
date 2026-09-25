@@ -34,6 +34,31 @@ VALID_CATEGORIES = {
 # Declarative Model for Persistent Memory
 from core.db.engine import Base
 
+
+SENSITIVE_PATTERNS = [
+    r'(?i)password\s*[:=]',
+    r'(?i)secret_?key\s*[:=]',
+    r'(?i)api_?key\s*[:=]',
+    r'(?i)token\s*[:=]\s*[A-Za-z0-9]{20,}',
+    r'AKIA[A-Z0-9]{16}',  # AWS keys
+    r'(?i)private_?key',
+    r'-----BEGIN.*PRIVATE KEY',
+]
+
+def is_sensitive_content(content: str) -> bool:
+    """Returns True if content appears to contain credentials."""
+    import re
+    for pattern in SENSITIVE_PATTERNS:
+        if re.search(pattern, content):
+            return True
+    return False
+
+# Block sensitive memories
+def guard_check(content: str):
+    if is_sensitive_content(content):
+        raise ValueError("Memory content appears to contain sensitive credentials. Refusing to store.")
+
+
 class MemoryItem(Base):
     __tablename__ = "persistent_memories"
 
@@ -114,6 +139,7 @@ class MemoryManager:
         sensitivity: str = "normal",
         project_name: str = ""
     ) -> Dict[str, Any]:
+        guard_check(content)
         if category not in VALID_CATEGORIES:
             raise ValueError(f"Invalid memory category '{category}'. Must be one of: {sorted(VALID_CATEGORIES)}")
 

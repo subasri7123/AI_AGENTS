@@ -13,7 +13,13 @@ from core.llm_adapter import LLMAdapter
 
 logger = logging.getLogger("OmniAgent.Processing.Image")
 
-ENGINEERING_DISCLAIMER = "Visual interpretation — verify against source schematic/hardware."
+ENGINEERING_DISCLAIMER = """---
+⚠️ **Visual interpretation — verify against source schematic/hardware before implementation.**
+This analysis is AI-generated from visual content. Always cross-check with:
+1. Original KiCad/Altium source files (highest authority)
+2. Official datasheets
+3. Direct hardware measurement
+Do not use this interpretation as the sole basis for production decisions."""
 
 @dataclass
 class ImageAnalysis:
@@ -54,7 +60,7 @@ class ImageAnalysis:
             for a in self.anomalies:
                 lines.append(f"- 🔴 {a}")
 
-        lines.append(f"\n> ⚠️ **Disclaimer**: _{self.disclaimer}_")
+        lines.append(f"\n{self.disclaimer}")
         return "\n".join(lines)
 
 

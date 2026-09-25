@@ -189,7 +189,7 @@ class TelegramService:
             await update.message.reply_text("⏰ No active reminders scheduled.")
             return
 
-        lines = ["⏰ **Active Reminders:**\n"]
+        text += f"Active Reminders: {h.get('active_reminders', 0)}\n\n"
         for r in active[:10]:
             lines.append(f"• **{r.get('title')}** at `{r.get('remind_time')}`")
         await update.message.reply_text("\n".join(lines), parse_mode="Markdown")

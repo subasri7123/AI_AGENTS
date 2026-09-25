@@ -67,7 +67,7 @@ class CreateReminderTool(BaseTool):
     input_model = CreateReminderInput
 
     async def execute(self, params: CreateReminderInput, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        trigger_dt = datetime.now() + timedelta(minutes=params.remind_in_minutes or 30)
+        trigger_dt = datetime.now(timezone.utc) + timedelta(minutes=params.remind_in_minutes or 30)
         remind_time_iso = trigger_dt.isoformat()
         reminder = DB.add_reminder(title=params.title, remind_time=remind_time_iso, repeat=params.repeat or "none")
         return {

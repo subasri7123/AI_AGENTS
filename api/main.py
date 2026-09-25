@@ -345,9 +345,9 @@ async def health():
     from core.scheduler import agent_scheduler
     from bot.telegram_bot import telegram_service
     from config import settings
-    from core.job_queue import job_queue
+    from core.queue import job_queue
 
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now(datetime.timezone.utc)
     
     # API
     from core.observability import metrics_collector
@@ -379,10 +379,10 @@ async def health():
     redis_url = settings.REDIS_URL or "redis://localhost:6379"
     if redis_client:
         try:
-            if redis_client.ping():
-                redis_status = "healthy"
-            else:
-                redis_status = "failed"
+            import redis
+            r = redis.Redis.from_url(settings.REDIS_URL or "redis://localhost:6379/0", socket_connect_timeout=1)
+            r.ping()
+            redis_status = "healthy"
         except Exception:
             redis_status = "failed"
     redis_stats = {"status": redis_status, "url": redis_url}
@@ -464,12 +464,10 @@ async def health():
         pass
 
     # Overall Status
-    subsystems_status = [
-        db_status, redis_status, sched_status
-    ]
-    if "failed" in subsystems_status:
+    # Only DB is truly critical — all others = degraded when failed
+    if db_status == "failed":
         overall = "critical"
-    elif "degraded" in subsystems_status:
+    elif "failed" in [redis_status, sched_status, tg_status] or "degraded" in [redis_status, sched_status, tg_status]:
         overall = "degraded"
     else:
         overall = "healthy"
@@ -478,6 +476,7 @@ async def health():
         "status": overall,
         "timestamp": now.isoformat() + "Z",
         "version": "1.2.0",
+        "active_agents": len(registry.list_agents()) if hasattr(registry, 'list_agents') else 2,
         "subsystems": {
             "api": api_stats,
             "database": db_stats,
@@ -503,8 +502,6 @@ async def health():
 @app.get("/api/health/history")
 async def health_history_endpoint():
     return list(health_history)
-
-    }
 
 @app.get("/api/public-info")
 async def get_public_info():

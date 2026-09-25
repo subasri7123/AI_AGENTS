@@ -65,6 +65,15 @@ class AgentScheduler:
             id="automated_system_backup",
             replace_existing=True
         )
+        self.scheduler.add_job(
+            self.send_daily_briefing,
+            "cron",
+            hour=7,
+            minute=0,
+            timezone=getattr(settings, "USER_TIMEZONE", "UTC"),
+            id="daily_briefing",
+            replace_existing=True
+        )
         self.scheduler.start()
         
         # 2. Audit & recover pending reminders from persistent database
@@ -190,6 +199,47 @@ class AgentScheduler:
                     )
         except Exception as e:
             logger.warning(f"Error checking news intelligence in scheduler: {e}")
+
+    async def send_daily_briefing(self):
+        try:
+            if not self.telegram_notifier or not settings.TELEGRAM_ALLOWED_CHAT_ID:
+                return
+
+            tasks = DB.get_tasks(status="pending")
+            reminders = DB.get_reminders(status="active")
+            
+            user_tz = ZoneInfo(getattr(settings, "USER_TIMEZONE", "UTC"))
+            now_local = datetime.now(user_tz)
+            upcoming_today = 0
+            for r in reminders:
+                dt_utc = parse_iso_to_utc(r["remind_time"])
+                dt_local = dt_utc.astimezone(user_tz)
+                if dt_local.date() == now_local.date():
+                    upcoming_today += 1
+            
+            news_text = ""
+            try:
+                from core.integrations.news_service import news_service
+                critical = await news_service.check_critical_alerts()
+                if critical:
+                    news_text = f"\n🗞 *Critical News:* {len(critical)} updates"
+            except:
+                pass
+            
+            msg = (
+                f"🌅 *Daily Briefing*\n\n"
+                f"📋 Pending Tasks: {len(tasks)}\n"
+                f"⏰ Upcoming Reminders Today: {upcoming_today}"
+                f"{news_text}"
+            )
+            
+            await self.telegram_notifier(
+                text=msg,
+                chat_id=settings.TELEGRAM_ALLOWED_CHAT_ID
+            )
+            logger.info("Sent daily briefing.")
+        except Exception as e:
+            logger.error(f"Failed to send daily briefing: {e}")
 
     async def execute_system_backup(self):
         try:
