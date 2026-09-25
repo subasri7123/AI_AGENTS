@@ -229,3 +229,37 @@ class ProjectRevision(Base):
     version = Column(String(50), nullable=False)
     changes = Column(Text, default="")
     created_at = Column(String(100), default=utc_now_iso)
+
+# 18. Audit Records (Phase 7 - Governance & Security)
+class AuditRecord(Base):
+    __tablename__ = "audit_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    action = Column(String(100), nullable=False, index=True)
+    user_id = Column(String(100), default="default_user", index=True)
+    resource_type = Column(String(100), default="")
+    resource_id = Column(String(200), default="")
+    agent = Column(String(100), default="")
+    tool = Column(String(100), default="", index=True)
+    result = Column(String(50), default="success")  # 'success', 'failure', 'rejected', 'timeout'
+    risk_level = Column(Integer, default=0)
+    correlation_id = Column(String(100), default="", index=True)
+    error = Column(Text, default="")
+    details_json = Column(Text, default="{}")
+    created_at = Column(String(100), default=utc_now_iso)
+
+# 19. Approval Requests (Phase 7 - Human-in-the-Loop)
+class ApprovalRequest(Base):
+    __tablename__ = "approval_requests"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String(100), default="default_user", index=True)
+    action = Column(String(100), nullable=False)
+    tool = Column(String(100), nullable=False)
+    risk_level = Column(Integer, default=2)
+    params_json = Column(Text, default="{}")
+    status = Column(String(50), default="pending", index=True)  # 'pending', 'approved', 'rejected', 'expired'
+    correlation_id = Column(String(100), default="")
+    requested_at = Column(String(100), default=utc_now_iso)
+    resolved_at = Column(String(100), default="")
+    resolved_by = Column(String(100), default="")

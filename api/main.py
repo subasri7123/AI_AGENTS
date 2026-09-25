@@ -235,18 +235,43 @@ from core.queue import job_queue
 from core.approvals import approval_manager
 
 @app.get("/api/approvals/pending")
-async def list_pending_approvals():
-    return {"pending": approval_manager.list_pending()}
+async def list_pending_approvals_endpoint(user_id: Optional[str] = None):
+    from core.audit import list_pending_approvals
+    approvals = await list_pending_approvals(user_id=user_id)
+    # Also include in-memory pending if any
+    mem_pending = approval_manager.list_pending()
+    combined = list(approvals)
+    for m in mem_pending:
+        if not any(str(c.get("id")) == str(m.get("id")) for c in combined):
+            combined.append(m)
+    return {"status": "success", "count": len(combined), "pending": combined, "approvals": combined}
 
 @app.post("/api/approvals/{req_id}/approve")
 async def approve_request(req_id: str):
+    from core.audit import resolve_approval
+    try:
+        aid = int(req_id)
+        ok = await resolve_approval(aid, resolved_by="user", approved=True)
+        if ok:
+            return {"success": True, "message": f"Request {req_id} approved."}
+    except ValueError:
+        pass
     res = await approval_manager.approve(req_id)
     return res
 
 @app.post("/api/approvals/{req_id}/reject")
 async def reject_request(req_id: str):
+    from core.audit import resolve_approval
+    try:
+        aid = int(req_id)
+        ok = await resolve_approval(aid, resolved_by="user", approved=False)
+        if ok:
+            return {"success": True, "message": f"Request {req_id} rejected."}
+    except ValueError:
+        pass
     res = approval_manager.reject(req_id)
     return res
+
 
 @app.get("/api/jobs")
 async def list_jobs(limit: int = 50):
@@ -588,9 +613,53 @@ async def delete_memory_endpoint(memory_id: int):
     ok = await memory_manager.delete(memory_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Memory not found")
-    return {"status": "success", "deleted_id": memory_id}
+# ==============================================================================
+# Phase 7: Audit, Governance & Approvals Endpoints
+# ==============================================================================
+@app.get("/api/audit/logs")
+async def get_audit_logs(
+    user_id: Optional[str] = None,
+    action: Optional[str] = None,
+    tool: Optional[str] = None,
+    limit: int = 50
+):
+    from core.audit import audit_logger
+    logs = await audit_logger.query(user_id=user_id, action=action, tool=tool, limit=limit)
+    return {"status": "success", "count": len(logs), "logs": logs}
+
+class ResolveApprovalRequest(BaseModel):
+    approved: bool
+    resolved_by: str = "user"
+
+@app.post("/api/approvals/{approval_id}/resolve")
+async def resolve_approval_endpoint(approval_id: int, req: ResolveApprovalRequest):
+    from core.audit import resolve_approval
+    ok = await resolve_approval(approval_id, resolved_by=req.resolved_by, approved=req.approved)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Approval request not found")
+    return {"status": "success", "approval_id": approval_id, "resolved": True, "approved": req.approved}
+
+@app.get("/api/tools")
+async def get_registered_tools():
+    from core.tools.registry import tool_registry
+    tools = tool_registry.list_tools()
+    return {
+        "status": "success",
+        "count": len(tools),
+        "tools": [
+            {
+                "name": t.name,
+                "description": t.description,
+                "risk_level": t.risk_level,
+                "requires_approval": t.requires_approval,
+                "timeout_seconds": t.timeout_seconds
+            }
+            for t in tools
+        ]
+    }
 
 @app.get("/api/settings")
+
 async def get_settings():
     return {
         "user_name": settings.USER_NAME,

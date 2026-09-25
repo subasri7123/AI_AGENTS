@@ -1,9 +1,9 @@
 # ==============================================================================
-# OmniAgent Tool Registry & Management
+# OmniAgent Tool Registry & Governance Management
 # ==============================================================================
 import logging
 from typing import Dict, List, Optional, Any
-from core.tools.base import BaseTool
+from core.tools.base import BaseTool, RiskLevel, ToolResult
 from core.tools.personal_tools import (
     CreateTaskTool, 
     RecordFinanceTool, 
@@ -41,11 +41,69 @@ class ToolRegistry:
     def get_schemas(self) -> List[Dict[str, Any]]:
         return [tool.to_schema() for tool in self._tools.values()]
 
-    async def execute(self, name: str, params: Dict[str, Any], context: Optional[Dict[str, Any]] = None):
+    def get_tool_schemas(self) -> List[Dict[str, Any]]:
+        """Alias per Master Spec section 30 for LLM function calling."""
+        return self.get_schemas()
+
+    async def execute(self, name: str, params: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> ToolResult:
         tool = self.get(name)
         if not tool:
-            raise ValueError(f"Tool {name} not found in registry.")
+            return ToolResult(success=False, error=f"Tool '{name}' not found in registry.")
         return await tool.run(params, context)
+
+    async def execute_with_approval(
+        self,
+        name: str,
+        params: Dict[str, Any],
+        user_id: str = "default_user",
+        context: Optional[Dict[str, Any]] = None
+    ) -> ToolResult:
+        """Execute a tool while enforcing Human-in-the-Loop approval for External & Destructive operations."""
+        tool = self.get(name)
+        if not tool:
+            return ToolResult(success=False, error=f"Tool '{name}' not found in registry.")
+
+        ctx = dict(context or {})
+        ctx["user_id"] = user_id
+        is_approved = ctx.get("approved", False) is True
+
+        # Check if Human Approval is required (Risk Level 2 or 3)
+        if (tool.requires_approval or tool.risk_level >= RiskLevel.EXTERNAL) and not is_approved:
+            from core.audit import create_approval_request, audit_logger
+            correlation_id = ctx.get("correlation_id", "")
+            approval_id = await create_approval_request(
+                user_id=user_id,
+                action=f"EXECUTE_{tool.name.upper()}",
+                tool=tool.name,
+                risk_level=tool.risk_level,
+                params=params,
+                correlation_id=correlation_id
+            )
+            # Log approval hold event
+            await audit_logger.log(
+                action=f"APPROVAL_REQUIRED_{tool.name.upper()}",
+                user_id=user_id,
+                resource_type="tool",
+                resource_id=tool.name,
+                agent=ctx.get("agent_name", "system"),
+                tool=tool.name,
+                result="approval_required",
+                risk_level=tool.risk_level,
+                correlation_id=correlation_id,
+                details={"approval_id": approval_id, "params": params}
+            )
+            return ToolResult(
+                success=False,
+                data={
+                    "approval_required": True,
+                    "approval_id": approval_id,
+                    "risk_level": tool.risk_level,
+                    "tool": tool.name
+                },
+                error=f"Action requires approval (Risk Level {tool.risk_level}). Approval request #{approval_id} registered."
+            )
+
+        return await tool.run(params, ctx)
 
 # Default global instance initialized with core tools
 tool_registry = ToolRegistry()
