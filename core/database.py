@@ -28,6 +28,21 @@ def get_db_connection(custom_path=None):
 def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
+
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
+        content TEXT NOT NULL,
+        key TEXT DEFAULT '',
+        importance INTEGER DEFAULT 5,
+        version INTEGER DEFAULT 1,
+        previous_content TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    ''')
+
     
     # 1. Tasks
     cursor.execute('''
@@ -207,6 +222,24 @@ def init_db():
     
     
     # Performance & Concurrency Indexes
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS news_feed_health (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        feed_url TEXT NOT NULL UNIQUE,
+        source_name TEXT,
+        category TEXT,
+        enabled INTEGER DEFAULT 1,
+        last_successful_fetch TEXT,
+        last_attempted_fetch TEXT,
+        last_http_status INTEGER,
+        last_article_count INTEGER DEFAULT 0,
+        newest_article_at TEXT,
+        failure_reason TEXT,
+        retry_count INTEGER DEFAULT 0,
+        updated_at TEXT NOT NULL
+    )
+    """)
+
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_status_time ON reminders(status, remind_time);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_finances_date_type ON finances(date, type);")
@@ -219,6 +252,59 @@ def init_db():
 
 # Helper DB operations
 class DB:
+
+    # --- MEMORIES ---
+    @staticmethod
+    def add_memory(category: str, content: str, key: str = '', importance: int = 5) -> int:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO memories (category, content, key, importance, version, previous_content, created_at, updated_at) VALUES (?, ?, ?, ?, 1, NULL, ?, ?)",
+            (category, content, key, importance, now, now)
+        )
+        mem_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return mem_id
+
+    @staticmethod
+    def get_memories(category: str = None):
+        import sqlite3
+        conn = get_db_connection()
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        if category:
+            c.execute("SELECT * FROM memories WHERE category = ?", (category,))
+        else:
+            c.execute("SELECT * FROM memories")
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def update_memory(memory_id: int, content: str) -> bool:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        
+        c.execute("SELECT content, version FROM memories WHERE id = ?", (memory_id,))
+        row = c.fetchone()
+        if not row:
+            conn.close()
+            return False
+            
+        current_content = row[0]
+        current_version = row[1] if row[1] is not None else 1
+        
+        c.execute(
+            "UPDATE memories SET previous_content = ?, version = ?, content = ?, updated_at = ? WHERE id = ?",
+            (current_content, current_version + 1, content, now, memory_id)
+        )
+        conn.commit()
+        conn.close()
+        return True
+
     # --- TASKS ---
     @staticmethod
     def add_task(title: str, description: str = '', category: str = 'Personal', priority: str = 'medium', due_date: str = '') -> Dict[str, Any]:
@@ -792,6 +878,75 @@ class DB:
         conn.close()
         return rows
 
+
+    @staticmethod
+    def add_notification_log(notification_type: str, reference_id: str, chat_id: str, message_text: str = None) -> int:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            """INSERT INTO notification_log 
+            (notification_type, reference_id, chat_id, message_text, created_at) 
+            VALUES (?, ?, ?, ?, ?)""",
+            (notification_type, str(reference_id), str(chat_id), message_text, now)
+        )
+        log_id = c.lastrowid
+        conn.commit()
+        conn.close()
+        return log_id
+
+    @staticmethod
+    def update_notification_log(log_id: int, status: str, telegram_message_id: str = None, error_message: str = None, retry_count: int = None) -> bool:
+        now = datetime.now().isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        
+        updates = ["status = ?"]
+        params = [status]
+        
+        if telegram_message_id is not None:
+            updates.append("telegram_message_id = ?")
+            params.append(telegram_message_id)
+        if error_message is not None:
+            updates.append("error_message = ?")
+            params.append(error_message)
+        if retry_count is not None:
+            updates.append("retry_count = ?")
+            params.append(retry_count)
+            
+        if status == "SENT" or status == "CONFIRMED":
+            updates.append("sent_at = ?")
+            params.append(now)
+            if status == "CONFIRMED":
+                updates.append("confirmed_at = ?")
+                params.append(now)
+                
+        params.append(log_id)
+        
+        sql = f"UPDATE notification_log SET {', '.join(updates)} WHERE id = ?"
+        c.execute(sql, tuple(params))
+        ok = c.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
+
+    @staticmethod
+    def get_notification_log(reference_id: str = None, notification_type: str = None) -> list:
+        conn = get_db_connection()
+        c = conn.cursor()
+        query = "SELECT * FROM notification_log WHERE 1=1"
+        params = []
+        if reference_id:
+            query += " AND reference_id = ?"
+            params.append(str(reference_id))
+        if notification_type:
+            query += " AND notification_type = ?"
+            params.append(notification_type)
+        c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
     # --- CHAT & ACTIVITY ---
     @staticmethod
     def save_chat(agent_id: str, sender: str, message: str, metadata: dict = None):
@@ -856,6 +1011,49 @@ class DB:
         query += " ORDER BY id DESC LIMIT ?"
         params.append(limit)
         c.execute(query, params)
+        rows = [dict(r) for r in c.fetchall()]
+        conn.close()
+        return rows
+
+    @staticmethod
+    def upsert_feed_health(feed_url: str, **kwargs):
+        from datetime import datetime, timezone
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT id, retry_count FROM news_feed_health WHERE feed_url = ?", (feed_url,))
+        row = c.fetchone()
+        
+        kwargs['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        if row:
+            updates = []
+            params = []
+            for k, v in kwargs.items():
+                if k == 'retry_count' and v == 'INCREMENT':
+                    updates.append("retry_count = retry_count + 1")
+                else:
+                    updates.append(f"{k} = ?")
+                    params.append(v)
+            params.append(feed_url)
+            sql = f"UPDATE news_feed_health SET {', '.join(updates)} WHERE feed_url = ?"
+            c.execute(sql, tuple(params))
+        else:
+            kwargs['feed_url'] = feed_url
+            if kwargs.get('retry_count') == 'INCREMENT':
+                kwargs['retry_count'] = 1
+            cols = ', '.join(kwargs.keys())
+            qmarks = ', '.join(['?'] * len(kwargs))
+            sql = f"INSERT INTO news_feed_health ({cols}) VALUES ({qmarks})"
+            c.execute(sql, tuple(kwargs.values()))
+            
+        conn.commit()
+        conn.close()
+
+    @staticmethod
+    def get_all_feed_health():
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM news_feed_health")
         rows = [dict(r) for r in c.fetchall()]
         conn.close()
         return rows

@@ -469,6 +469,8 @@ class TelegramService:
             logger.info("Telegram Bot token not provided. Bot service is standing by.")
             self._running = False
             return
+        
+        logger.info(f"Initializing Telegram Bot with token ending in ...{token[-4:]}")
 
         try:
             builder = Application.builder().token(token)
